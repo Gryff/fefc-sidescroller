@@ -8,6 +8,7 @@ import type {
   Grounded,
   Health,
   Input,
+  Invulnerable,
   ObstacleTag,
   PatrolAI,
   Pickup,
@@ -40,6 +41,7 @@ export const pickup: Pickup = {};
 export const collider: Collider = {};
 export const collisionEvents: CollisionEvents = {};
 export const health: Health = {};
+export const invulnerable: Invulnerable = {};
 export const solid: Solid = {};
 export const grounded: Grounded = {};
 export const flying: Flying = {};
@@ -60,6 +62,7 @@ export const allStores = {
   collider,
   collisionEvents,
   health,
+  invulnerable,
   solid,
   grounded,
   flying,

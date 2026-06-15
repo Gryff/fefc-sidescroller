@@ -1,3 +1,4 @@
+import { INVULNERABILITY } from "../config";
 import { entitiesWith } from "../ecs/query";
 import {
   collider,
@@ -6,6 +7,7 @@ import {
   destroyEntity,
   enemyTag,
   health,
+  invulnerable,
   playerTag,
   projectile,
   projectilePool,
@@ -43,10 +45,15 @@ export function updateHealthDamage(): { playerDied: boolean } {
     for (const otherId of events.collidingWith) {
       if (!(otherId in playerTag)) continue;
       if (!(otherId in health)) continue;
+      // Immune during the post-hit window — ignore contact entirely.
+      if (otherId in invulnerable) continue;
 
       health[otherId].current -= damage[dealerId].amount;
       if (health[otherId].current <= 0) {
         playerDied = true;
+      } else {
+        // Grant i-frames so a sustained overlap only lands one hit.
+        invulnerable[otherId] = { remaining: INVULNERABILITY.durationMs };
       }
     }
   }
