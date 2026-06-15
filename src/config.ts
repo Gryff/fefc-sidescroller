@@ -121,6 +121,15 @@ export const HEALTH = {
   BOSS: { current: 10, max: 10 },
 } as const;
 
+// Post-hit invulnerability ("i-frames"). After taking contact damage the
+// player is immune for `durationMs`, during which the sprite blinks on/off
+// every `blinkIntervalMs` to signal the temporary safe window. Durations are in
+// milliseconds (driven by raw frame delta), independent of the dt normalisation.
+export const INVULNERABILITY = {
+  durationMs: 1000,
+  blinkIntervalMs: 90,
+} as const;
+
 export const HEALTH_BAR = {
   height: 6,
   marginAboveCollider: 8,

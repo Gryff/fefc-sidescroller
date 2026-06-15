@@ -11,6 +11,7 @@ import { resolveWorldGround, updatePhysics } from "./systems/physics";
 import { updateSpriteAnimation } from "./systems/sprite-animation";
 import { updateProjectiles } from "./systems/projectile";
 import { updateHealthDamage } from "./systems/health-damage";
+import { updateInvulnerability } from "./systems/invulnerability";
 import { updatePickups } from "./systems/pickups";
 import { updateCamera } from "./systems/camera";
 
@@ -39,6 +40,7 @@ function update(
   updateProjectiles(state.camera.x, canvas.width);
 
   // Collision detection & reactions
+  updateInvulnerability(delta);
   updateCollision();
   const { playerDied } = updateHealthDamage();
   if (playerDied) {

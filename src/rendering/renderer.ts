@@ -4,11 +4,19 @@ import {
   DEBUG_COLLIDERS,
   FIRE_BUTTON,
   HEALTH_BAR,
+  INVULNERABILITY,
   JOYSTICK,
 } from "../config";
 import { entitiesWith } from "../ecs/query";
 import type { GameAssets, GameContext, GameState } from "../types";
-import { collider, health, position, projectile, sprite } from "../ecs/stores";
+import {
+  collider,
+  health,
+  invulnerable,
+  position,
+  projectile,
+  sprite,
+} from "../ecs/stores";
 
 function drawSprite(
   ctx: CanvasRenderingContext2D,
@@ -35,6 +43,18 @@ function drawSprite(
   const { width, height } = spriteData;
 
   ctx.save();
+
+  // Blink while invulnerable: hide the sprite every other interval so the
+  // post-hit immunity window reads as a strobe.
+  const iframes = invulnerable[entityId];
+  if (iframes) {
+    const visible =
+      Math.floor(iframes.remaining / INVULNERABILITY.blinkIntervalMs) % 2 === 0;
+    if (!visible) {
+      ctx.restore();
+      return;
+    }
+  }
 
   // Mirror horizontally around screen X so the sprite stays centred after the flip.
   if (spriteData.flipX) {

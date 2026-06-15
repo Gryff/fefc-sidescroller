@@ -118,6 +118,11 @@ export type CollisionEvents = Record<
 
 export type Health = Record<EntityId, { current: number; max: number }>;
 
+// Temporary post-hit immunity. Presence means the entity is currently immune to
+// contact damage; `remaining` counts down in milliseconds and the component is
+// removed when it expires. The renderer reads `remaining` to drive a blink.
+export type Invulnerable = Record<EntityId, { remaining: number }>;
+
 export async function createSprite(
   imageSrc: string,
   frameWidth: number,

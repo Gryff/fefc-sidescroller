@@ -8,11 +8,17 @@ import {
   damage,
   enemyTag,
   health,
+  invulnerable,
   playerTag,
   projectile,
   projectilePool,
 } from "../ecs/stores";
-import { COLLIDER_SIZE, COLLISION_LAYER, COLLISION_MASK } from "../config";
+import {
+  COLLIDER_SIZE,
+  COLLISION_LAYER,
+  COLLISION_MASK,
+  INVULNERABILITY,
+} from "../config";
 
 describe("updateHealthDamage", () => {
   beforeEach(() => {
@@ -233,6 +239,93 @@ describe("updateHealthDamage", () => {
 
       expect(health[playerId].current).toBe(3);
       expect(result.playerDied).toBe(false);
+    });
+  });
+
+  describe("contact damage invulnerability (i-frames)", () => {
+    it("grants invulnerability after a non-fatal hit", () => {
+      const playerId = createEntity();
+      playerTag[playerId] = true;
+      health[playerId] = { current: 3, max: 3 };
+
+      const dealerId = createEntity();
+      damage[dealerId] = { amount: 1 };
+      collisionEvents[dealerId] = { collidingWith: [playerId] };
+
+      updateHealthDamage();
+
+      expect(invulnerable[playerId]).toEqual({
+        remaining: INVULNERABILITY.durationMs,
+      });
+    });
+
+    it("ignores contact damage while invulnerable", () => {
+      const playerId = createEntity();
+      playerTag[playerId] = true;
+      health[playerId] = { current: 3, max: 3 };
+      invulnerable[playerId] = { remaining: 500 };
+
+      const dealerId = createEntity();
+      damage[dealerId] = { amount: 1 };
+      collisionEvents[dealerId] = { collidingWith: [playerId] };
+
+      updateHealthDamage();
+
+      // No damage taken and the existing timer is untouched.
+      expect(health[playerId].current).toBe(3);
+      expect(invulnerable[playerId]).toEqual({ remaining: 500 });
+    });
+
+    it("lands only one hit when overlap persists across frames", () => {
+      const playerId = createEntity();
+      playerTag[playerId] = true;
+      health[playerId] = { current: 5, max: 5 };
+
+      const spikeId = createEntity();
+      damage[spikeId] = { amount: 1 };
+
+      // A sustained overlap re-supplies the same collision event each frame.
+      for (let frame = 0; frame < 10; frame++) {
+        collisionEvents[spikeId] = { collidingWith: [playerId] };
+        updateHealthDamage();
+      }
+
+      // Only the first frame should have dealt damage; the rest are blocked
+      // by the i-frame window (which is not decremented in this system).
+      expect(health[playerId].current).toBe(4);
+    });
+
+    it("only one dealer connects when several overlap in the same frame", () => {
+      const playerId = createEntity();
+      playerTag[playerId] = true;
+      health[playerId] = { current: 5, max: 5 };
+
+      const spikeA = createEntity();
+      damage[spikeA] = { amount: 1 };
+      collisionEvents[spikeA] = { collidingWith: [playerId] };
+
+      const spikeB = createEntity();
+      damage[spikeB] = { amount: 1 };
+      collisionEvents[spikeB] = { collidingWith: [playerId] };
+
+      updateHealthDamage();
+
+      expect(health[playerId].current).toBe(4);
+    });
+
+    it("does not grant i-frames when the hit is fatal", () => {
+      const playerId = createEntity();
+      playerTag[playerId] = true;
+      health[playerId] = { current: 1, max: 3 };
+
+      const dealerId = createEntity();
+      damage[dealerId] = { amount: 1 };
+      collisionEvents[dealerId] = { collidingWith: [playerId] };
+
+      const result = updateHealthDamage();
+
+      expect(result.playerDied).toBe(true);
+      expect(invulnerable[playerId]).toBeUndefined();
     });
   });
 });
