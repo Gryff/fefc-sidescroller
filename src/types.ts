@@ -35,13 +35,16 @@ export interface GameContext {
   isTouchDevice: boolean;
 }
 
+export type GameOutcome = "won" | "lost";
+export type GamePhase = "playing" | GameOutcome | "restarting";
+
 export interface GameState {
   player: PlayerState;
   boss: BossAnimState;
   camera: CameraState;
   joystick: JoystickState;
   fireButton: FireButtonState;
-  gameRunning: boolean;
+  phase: GamePhase;
   score: number;
 }
 

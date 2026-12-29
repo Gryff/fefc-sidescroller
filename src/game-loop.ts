@@ -1,4 +1,5 @@
 import type { GameAssets, GameContext, GameState } from "./types";
+import { endGame, resolveOutcome } from "./game-state";
 import { applyJoystickInput } from "./input/touch";
 import { render } from "./rendering/renderer";
 import { updateBossAnimation } from "./systems/boss-animation";
@@ -29,28 +30,35 @@ function update(
   const dt = delta / TARGET_FRAME_MS;
 
   // Input
-  applyJoystickInput(state.joystick, isTouchDevice);
+  if (state.phase === "playing") {
+    applyJoystickInput(state.joystick, isTouchDevice);
+    updatePlayerInput(state.player);
+  }
 
-  // Movement & physics
-  updatePlayerInput(state.player);
+  // Movement & physics. These keep running after the game ends, so a player
+  // killed in mid-air still falls.
   updateEnemyAI();
   updatePhysics(dt);
   updatePlatformCollision();
   resolveWorldGround();
   updateProjectiles(state.camera.x, canvas.width);
 
-  // Collision detection & reactions
+  // Always counts down, or a player who wins during i-frames could stay hidden
+  // by the blink.
   updateInvulnerability(delta);
-  updateCollision();
-  const { playerDied } = updateHealthDamage();
-  if (playerDied) {
-    state.gameRunning = false;
-  }
-  const { scoreDelta } = updatePickups();
-  state.score += scoreDelta;
 
-  // Animation
-  updatePlayerAnimation(state.player, delta);
+  // Collision detection & reactions. Off after the end, so health, score and
+  // the outcome are final.
+  if (state.phase === "playing") {
+    updateCollision();
+    const damageResult = updateHealthDamage();
+    state.score += updatePickups().scoreDelta;
+    const outcome = resolveOutcome(damageResult);
+    if (outcome) endGame(state, outcome);
+  }
+
+  // Animation. A lost game keeps the death animation set by endGame.
+  if (state.phase !== "lost") updatePlayerAnimation(state.player, delta);
   updateBossAnimation(state.boss, delta);
   // Note: updateSpriteAnimation takes raw delta (ms), not normalised dt,
   // because AnimationDef.frameDuration is specified in milliseconds.
@@ -69,12 +77,14 @@ export function startGameLoop(
 
   function gameLoop(lastTimestamp?: number): void {
     requestAnimationFrame((ts) => {
-      if (!state.gameRunning) return;
       const delta =
         lastTimestamp != null ? Math.min(ts - lastTimestamp, MAX_DELTA_MS) : 0;
 
-      update(delta, gameCtx, state);
-      render(gameCtx, state, assets);
+      // While the level respawns, leave the last frame on screen.
+      if (state.phase !== "restarting") {
+        update(delta, gameCtx, state);
+        render(gameCtx, state, assets);
+      }
 
       gameLoop(ts);
     });

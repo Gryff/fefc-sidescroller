@@ -1,6 +1,7 @@
 import { INVULNERABILITY } from "../config";
 import { entitiesWith } from "../ecs/query";
 import {
+  bossTag,
   collider,
   collisionEvents,
   damage,
@@ -13,8 +14,12 @@ import {
   projectilePool,
 } from "../ecs/stores";
 
-export function updateHealthDamage(): { playerDied: boolean } {
+export function updateHealthDamage(): {
+  playerDied: boolean;
+  bossDied: boolean;
+} {
   // Projectile → enemy damage
+  let bossDied = false;
   const projectiles = entitiesWith("projectile", "collisionEvents");
   for (const projId of projectiles) {
     if (!projectile[projId].active) continue;
@@ -26,6 +31,8 @@ export function updateHealthDamage(): { playerDied: boolean } {
       if (otherId in health) {
         health[otherId].current -= 1;
         if (health[otherId].current <= 0) {
+          // Read the tag first: destroyEntity clears it.
+          if (otherId in bossTag) bossDied = true;
           destroyEntity(otherId);
         }
       }
@@ -58,5 +65,5 @@ export function updateHealthDamage(): { playerDied: boolean } {
     }
   }
 
-  return { playerDied };
+  return { playerDied, bossDied };
 }

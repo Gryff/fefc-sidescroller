@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { updateHealthDamage } from "../systems/health-damage";
 import { resetStores } from "../ecs/stores";
 import {
+  bossTag,
   collider,
   collisionEvents,
   createEntity,
@@ -326,6 +327,49 @@ describe("updateHealthDamage", () => {
 
       expect(result.playerDied).toBe(true);
       expect(invulnerable[playerId]).toBeUndefined();
+    });
+  });
+
+  describe("bossDied", () => {
+    function hitEnemy(current: number, isBoss: boolean): void {
+      const enemyId = createEntity();
+      enemyTag[enemyId] = true;
+      if (isBoss) bossTag[enemyId] = true;
+      health[enemyId] = { current, max: 10 };
+      const projId = createEntity();
+      projectile[projId] = { active: true };
+      collisionEvents[projId] = { collidingWith: [enemyId] };
+    }
+
+    it("is true on the killing hit", () => {
+      hitEnemy(1, true);
+      expect(updateHealthDamage()).toEqual({ playerDied: false, bossDied: true });
+    });
+
+    it("is false for a non-fatal hit", () => {
+      hitEnemy(2, true);
+      expect(updateHealthDamage().bossDied).toBe(false);
+    });
+
+    it("is false when a walker is killed", () => {
+      hitEnemy(1, false);
+      expect(updateHealthDamage().bossDied).toBe(false);
+    });
+
+    it("is false in a world with no boss", () => {
+      expect(updateHealthDamage().bossDied).toBe(false);
+    });
+
+    it("reports both deaths when boss and player die in one call", () => {
+      hitEnemy(1, true);
+      const playerId = createEntity();
+      playerTag[playerId] = true;
+      health[playerId] = { current: 1, max: 5 };
+      const dealerId = createEntity();
+      damage[dealerId] = { amount: 1 };
+      collisionEvents[dealerId] = { collidingWith: [playerId] };
+
+      expect(updateHealthDamage()).toEqual({ playerDied: true, bossDied: true });
     });
   });
 });

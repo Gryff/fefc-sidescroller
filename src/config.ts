@@ -139,5 +139,25 @@ export const HEALTH_BAR = {
   borderWidth: 1,
 } as const;
 
+// Win / lose overlay. Text offsets are distances above the canvas centre; the
+// restart button (touch devices) starts at the centre line.
+export const OVERLAY = {
+  dimColor: "rgba(0, 0, 0, 0.55)",
+  wonColor: "#ffd84d",
+  lostColor: "#ff4444",
+  textColor: "#ffffff",
+  titleMaxSize: 48,
+  titleWidthRatio: 0.12,
+  titleOffset: 108,
+  scoreSize: 24,
+  scoreOffset: 62,
+  hintSize: 18,
+  hintOffset: 26,
+  buttonWidth: 200,
+  buttonHeight: 56,
+  buttonColor: "#2e7d32",
+  buttonTextSize: 22,
+} as const;
+
 export const DEBUG_COLLIDERS = false;
 

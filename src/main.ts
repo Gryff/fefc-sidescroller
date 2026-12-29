@@ -1,12 +1,12 @@
 import { loadAssets } from "./assets";
-import { WORLD } from "./config";
 import { startGameLoop } from "./game-loop";
+import { createGameState, restartGame } from "./game-state";
 import { setupKeyboardInput } from "./input/keyboard";
 import { detectTouchDevice, setupTouchInput } from "./input/touch";
 import { loadLevel, spawnLevel } from "./level/level-loader";
 import { createCanvas } from "./rendering/canvas";
 import { spawnProjectile } from "./systems/projectile";
-import type { GameContext, GameState } from "./types";
+import type { GameContext } from "./types";
 import { createSprite } from "./components/components";
 
 // Bootstrap
@@ -17,27 +17,7 @@ const projectileSpriteTemplate = await createSprite("/sprites/donut.png", 48, 48
 
 const isTouchDevice = detectTouchDevice();
 
-const state: GameState = {
-  player: {
-    facingRight: false,
-    isMoving: false,
-    isAttacking: false,
-    attackTimer: 0,
-  },
-  boss: { elapsed: 0, frame: 0 },
-  camera: { x: 0, worldWidth: WORLD.width },
-  joystick: {
-    touchId: null,
-    active: false,
-    dir: { left: false, right: false, up: false },
-  },
-  fireButton: {
-    touchId: null,
-    active: false,
-  },
-  gameRunning: true,
-  score: 0,
-};
+const state = createGameState();
 
 const gameCtx: GameContext = {
   canvas,
@@ -47,14 +27,13 @@ const gameCtx: GameContext = {
 };
 
 // Input
-setupKeyboardInput(state.player, () =>
-  spawnProjectile(projectileSpriteTemplate, state.player.facingRight),
-);
+const onFire = () =>
+  spawnProjectile(projectileSpriteTemplate, state.player.facingRight);
+const onRestart = () => void restartGame(state, () => spawnLevel(level));
 
+setupKeyboardInput(state, onFire, onRestart);
 if (isTouchDevice) {
-  setupTouchInput(canvas, state.joystick, state.fireButton, state.player, () =>
-    spawnProjectile(projectileSpriteTemplate, state.player.facingRight),
-  );
+  setupTouchInput(canvas, state, onFire, onRestart);
 }
 
 // Load assets and start
