@@ -27,6 +27,9 @@ Small additions made during implementation. The text below includes them.
 - **Noise is reseeded for each sound.** With one shared sequence, deleting a sound from the script would have changed the noise in other files.
 - **Audio is suspended at startup if the page is already hidden.** Otherwise a browser that allows autoplay could start the music in a background tab.
 - **The button ignores the right and middle mouse buttons.**
+- **`createAudio()` runs after every image has loaded, not just before the input setup.** The browser opens about 6 connections per host over HTTP/1.1. With a 10 s delay on the sound files, sounds held all of them and the first frame took 10 s to appear.
+- **The coin and win tunes were replaced.** The coin used the two pitches of the Super Mario coin (B5, E6), and the win jingle began with the "Charge!" fanfare (G C E G, E G). The lose jingle gained a C, the note that makes it minor.
+- **Volumes were rebalanced by measured loudness.** The win jingle was 8 dB louder than the music it replaced, and held shooting was 5 dB louder than the music. These are now 4 dB and 3 dB. See "Loudness".
 
 ## Sounds
 
@@ -37,17 +40,17 @@ Small additions made during implementation. The text below includes them.
 | `bossHit` | a projectile hits the boss, including the last hit | 0.45 |
 | `playerHurt` | the player loses health, including the last hit | 0.5 |
 | `jump` | jump impulse applied | 0.2 |
-| `land` | the player lands after at least 100 ms in the air | 0.2 |
+| `land` | the player lands after at least 100 ms in the air | 0.25 |
 | `coin` | coin collected | 0.3 |
-| `health` | health pickup collected | 0.4 |
+| `health` | health pickup collected | 0.3 |
 
 Music is one channel: starting a track fades out the previous one over 150 ms.
 
 | Track | When | Loops | Volume |
 |---|---|---|---|
-| `level` | boot, and after a successful restart (from the beginning) | yes | 0.3 |
-| `won` | win | no, then silence | 0.5 |
-| `lost` | loss | no, then silence | 0.5 |
+| `level` | boot, and after a successful restart (from the beginning) | yes | 0.4 |
+| `won` | win | no, then silence | 0.4 |
+| `lost` | loss | no, then silence | 0.45 |
 
 - The jingles are tracks, not effects, so an early restart cuts them off instead of playing the level music over them.
 - Restart has no sound of its own; the music starting again is the feedback.
@@ -64,7 +67,9 @@ Synthesis at runtime was rejected. It would save about 1.5 MB of downloads, but 
 - **Same output every run:** noise comes from a seeded generator, not `Math.random`. The seed is reset for each sound, so removing one does not change the others.
 - **Levels:** every file is normalised to a peak of 0.9. The script throws if a file is near silent, peaks above 0.95, or does not start and end near zero.
 
-**Music:** original, 16 bars of 4/4 at 128 BPM, exactly 30 s. It has a melody, a bass line, an arpeggio and light drums. The chords are Am F C G, Am F G Am, Dm Am F C, Dm F G E; the last chord leads back to the first.
+**Music:** original, 16 bars of 4/4 at 128 BPM, exactly 30 s. It has a melody, a bass line, an arpeggio and light drums. The chords are Am F C G, Am F G Am, Dm Am F C, Dm F G E; the last chord leads back to the first. The G# in the melody belongs to that E chord; every other note is in A minor.
+
+**Jingles:** win climbs in C major (C E D F E G C). Lose falls through A minor (A G# E C A). When changing a tune, check that it is not a known one.
 
 **Loop seam:** every note must start at zero, and end at zero no later than the last sample. This matters because the browser resamples the file to the device rate, which distorts the first and last samples. A continuous tone that loops perfectly in the file clicked after resampling: the jump at the seam was 0.24, against a normal step of 0.014. With notes that start and end at zero, the track has a seam step of 0.007 (its largest normal step is 0.14) and 0.2 ms of quiet.
 
@@ -118,11 +123,26 @@ Measured in Chromium with `OfflineAudioContext`, using the volumes above:
 
 | Mix | Peak without compressor | Peak with |
 |---|---|---|
-| Music alone | 0.27 | 0.37 |
-| Boss fight with Space held | 0.97 | 0.84 |
-| Every effect and the win jingle at the same instant | 1.46 | 0.98 |
+| Music alone | 0.36 | 0.46 |
+| Boss fight with Space held | 1.12 | 0.88 |
+| Every effect and the win jingle at the same instant | 1.80 | 1.05 |
 
-The compressor raises quiet passages slightly, which is why music alone peaks higher with it. Volumes were balanced by measurement, not by ear.
+The last row would clip, but cannot happen in play: a jump and a landing never share a tick. The compressor raises quiet passages slightly, which is why music alone peaks higher with it.
+
+### Loudness
+Measured after the compressor with ffmpeg's `ebur128`, in LUFS. "Loudest" is the loudest 400 ms, so sounds much shorter than that seem louder to the ear than the figure suggests.
+
+| Sound | Average | Loudest |
+|---|---|---|
+| Music | -24.6 | -21.2 |
+| Win, lose | -20.4, -20.5 | -17.4, -18.2 |
+| `playerHurt` | | -20.1 |
+| `coin`, `health` | | -20.9, -19.8 |
+| `bossHit`, `enemyHit` | | -24.5, -26.7 |
+| `jump`, `shoot`, `land` | | -26.7, -28.1, -29.9 |
+| Space held, without music | -21.8 | -21.3 |
+
+Volumes were balanced by measurement, not by ear.
 
 ## Changes by file
 
@@ -137,7 +157,7 @@ The compressor raises quiet passages slightly, which is why music alone peaks hi
 - **`src/systems/pickups.ts`**: also return `coinCollected` and `healthCollected`. Do not infer a coin from `scoreDelta`.
 - **`src/game-loop.ts`**: play sounds from those results, and call `audio.playMusic(outcome)` next to `endGame` (track names match the outcomes). Call `updateLanding` after `resolveWorldGround`.
 - **`src/main.ts`**:
-  - Call `createAudio()`, `playMusic("level")` and `setupAudioControls` just before the input setup. By then the level has loaded, so sounds compete with fewer images, and `onFire` can never run before `audio` exists.
+  - Call `loadAssets()`, then `createAudio()`, `playMusic("level")` and `setupAudioControls`, then set up the input. By then every image has loaded, so slow sounds cannot hold it up, and `onFire` can never run before `audio` exists.
   - `onFire` also plays `shoot`.
   - `onRestart` calls `playMusic("level")` after `restartGame` resolves, only if `state.phase === "playing"`.
 - **`index.html`**: `<button id="soundButton" type="button" tabindex="-1">`, fixed at the top right, at least 44 px high, with `touch-action: manipulation`.
@@ -158,6 +178,8 @@ Stub `AudioContext`, `fetch` and `localStorage` with `vi.stubGlobal`.
 `audio-controls.test.ts`: with fake targets, M toggles once and ignores repeats and Ctrl/Cmd/Alt; a second gesture still resumes after a failed first one; hiding suspends and showing resumes; starting hidden suspends; the button ignores a right click.
 
 `landing.test.ts`: silent on spawn, while standing, and after a one-tick gap; true once after a real fall, on the floor and on a platform.
+
+`game-loop.test.ts`: with rendering mocked, each event plays its sound, and each outcome its jingle, once.
 
 Existing files
 - `health-damage.test.ts`: cases for the three new fields, including i-frames and killing hits. Two existing `toEqual` checks on the whole result need the new fields, or `toMatchObject`.
@@ -180,8 +202,8 @@ Launch Chromium with `--autoplay-policy=document-user-activation-required`. Play
 7. Standing still for 10 s, on the floor and on a platform, plays no `land`.
 8. Win and lose: level music stops and the jingle plays once. Restart during the jingle: only level music remains. Five restarts leave one looping source.
 9. Mute with M and with the button: output falls to 0. Check during play, on the overlay, after a reload, and with another finger on the joystick. Space still fires afterwards and does not toggle mute.
-10. Hidden tab: the context suspends. Visible again: the music continues.
-11. Block `/audio/*`; delay it by 10 s; remove `AudioContext`; make `localStorage` throw. Each time the game starts as fast as usual and can be played, with no uncaught errors.
+10. Hidden tab: the context suspends. Visible again: the music continues. Playwright always reports pages as visible; use headed Chromium and raw CDP to switch tabs.
+11. Block `/audio/*`; delay it by 10 s; remove `AudioContext`; make `localStorage` throw. Each time the game starts as fast as usual and can be played, with no uncaught errors. Delay the files in a real server: a delay added with Playwright's `route` leaves the browser's connections free and hides the problem.
 12. The button does not cover the score, RESTART or the touch controls at 320x568 and 568x320.
 
 Automation cannot check how it sounds, or behaviour on iOS and Safari. Those need a person with a real device. On iPhones the silent switch may mute the game.

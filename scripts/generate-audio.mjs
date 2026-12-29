@@ -125,12 +125,12 @@ const FILES = {
     { length: 0.04, from: 1, wave: "noise", gain: 0.2 },
   ]),
   coin: sound(0.3, [
-    { length: 0.08, from: midi(83), wave: "soft", decay: 1 },
-    { at: 0.07, length: 0.23, from: midi(88), wave: "soft" },
+    { length: 0.08, from: midi(84), wave: "soft", decay: 1 },
+    { at: 0.07, length: 0.23, from: midi(91), wave: "soft" },
   ]),
   health: sound(0.45, [60, 64, 67, 72].map((n, i) => ({ at: i * 0.08, length: 0.2, from: midi(n + 12), wave: "triangle", decay: 3 }))),
-  win: sound(1.9, jingle([67, 72, 76, 79, 76, 79, 84], 0.13, 1.1)),
-  lose: sound(1.9, jingle([69, 68, 67, 64, 57], 0.22, 1)),
+  win: sound(1.9, jingle([72, 76, 74, 77, 76, 79, 84], 0.13, 1.1)),
+  lose: sound(1.9, jingle([69, 68, 64, 60, 57], 0.22, 1)),
   "level-1": music(),
 };
 

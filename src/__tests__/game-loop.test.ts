@@ -1,0 +1,161 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { GameAudio, MusicName, SfxName } from "../audio";
+import { COLLISION_LAYER, COLLISION_MASK, WORLD } from "../config";
+import {
+  bossTag,
+  collider,
+  createEntity,
+  damage,
+  enemyTag,
+  health,
+  input,
+  pickup,
+  playerTag,
+  position,
+  projectile,
+  projectilePool,
+  resetStores,
+  velocity,
+} from "../ecs/stores";
+import { startGameLoop } from "../game-loop";
+import { createGameState } from "../game-state";
+import type { GameAssets, GameContext, GameState } from "../types";
+
+vi.mock("../rendering/renderer", () => ({ render: vi.fn() }));
+
+const FRAME_MS = 1000 / 60;
+const PLAYER_X = 100;
+const FAR_X = 600;
+
+let state: GameState;
+let playerId: number;
+const playSfx = vi.fn<(name: SfxName) => void>();
+const playMusic = vi.fn<(name: MusicName) => void>();
+let nextFrame: FrameRequestCallback;
+let now: number;
+
+function tick(count = 1): void {
+  for (let i = 0; i < count; i++) nextFrame((now += FRAME_MS));
+}
+
+function spawn(layer: keyof typeof COLLISION_LAYER, x: number): number {
+  const id = createEntity();
+  position[id] = { x, y: WORLD.groundY };
+  collider[id] = {
+    width: 20,
+    height: 20,
+    offsetX: 0,
+    offsetY: 0,
+    layer: COLLISION_LAYER[layer],
+    mask: COLLISION_MASK[layer],
+  };
+  return id;
+}
+
+function spawnShotEnemy(hp: number): number {
+  const id = spawn("ENEMY", FAR_X);
+  enemyTag[id] = true;
+  health[id] = { current: hp, max: hp };
+  projectile[spawn("PROJECTILE", FAR_X)] = { active: true };
+  return id;
+}
+
+const sounds = () => playSfx.mock.calls.map(([name]) => name);
+
+beforeEach(() => {
+  resetStores();
+  projectilePool.length = 0;
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+    nextFrame = callback;
+    return 0;
+  });
+
+  playerId = spawn("PLAYER", PLAYER_X);
+  playerTag[playerId] = true;
+  velocity[playerId] = { x: 0, y: 0 };
+  input[playerId] = { left: false, right: false, up: false };
+  health[playerId] = { current: 2, max: 5 };
+
+  now = 0;
+  state = createGameState();
+  playSfx.mockClear();
+  playMusic.mockClear();
+  startGameLoop(
+    {
+      canvas: { width: 1280, height: 720 },
+      isTouchDevice: false,
+      audio: { playSfx, playMusic } as unknown as GameAudio,
+    } as unknown as GameContext,
+    state,
+    {} as GameAssets,
+  );
+  tick(); // the first tick has a zero delta
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("game loop sounds", () => {
+  it("is silent while nothing happens", () => {
+    tick(120);
+    expect(sounds()).toEqual([]);
+    expect(playMusic).not.toHaveBeenCalled();
+  });
+
+  it("plays jump, then land", () => {
+    input[playerId].up = true;
+    tick();
+    input[playerId].up = false;
+    expect(sounds()).toEqual(["jump"]);
+    tick(120);
+    expect(sounds()).toEqual(["jump", "land"]);
+  });
+
+  it("tells a walker hit from a boss hit", () => {
+    spawnShotEnemy(1); // killed, so the next shot can only hit the boss
+    tick();
+    expect(sounds()).toEqual(["enemyHit"]);
+
+    playSfx.mockClear();
+    bossTag[spawnShotEnemy(2)] = true;
+    tick();
+    expect(sounds()).toEqual(["bossHit"]);
+    expect(playMusic).not.toHaveBeenCalled();
+  });
+
+  it("plays the sound of each pickup", () => {
+    pickup[spawn("PICKUP", PLAYER_X)] = { kind: "coin", value: 10 };
+    tick();
+    pickup[spawn("PICKUP", PLAYER_X)] = { kind: "health", value: 1 };
+    tick(10);
+    expect(sounds()).toEqual(["coin", "health"]);
+  });
+
+  it("plays the win jingle once", () => {
+    bossTag[spawnShotEnemy(1)] = true;
+    tick(60);
+    expect(sounds()).toEqual(["bossHit"]);
+    expect(playMusic.mock.calls).toEqual([["won"]]);
+  });
+
+  it("plays a hurt sound per hit and the lose jingle once", () => {
+    damage[spawn("OBSTACLE", PLAYER_X)] = { amount: 1 };
+    tick();
+    expect(sounds()).toEqual(["playerHurt"]);
+    expect(playMusic).not.toHaveBeenCalled();
+
+    tick(300);
+    expect(sounds()).toEqual(["playerHurt", "playerHurt"]);
+    expect(playMusic.mock.calls).toEqual([["lost"]]);
+  });
+
+  it("is silent while restarting", () => {
+    input[playerId].up = true;
+    state.phase = "restarting";
+    tick(5);
+    expect(sounds()).toEqual([]);
+  });
+});

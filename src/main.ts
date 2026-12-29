@@ -21,7 +21,11 @@ const isTouchDevice = detectTouchDevice();
 
 const state = createGameState();
 
-// Sounds load in the background, so a slow download does not delay the game.
+const assets = await loadAssets();
+console.log("All assets loaded");
+
+// Sounds load in the background. Create this after every image has loaded:
+// browsers open about 6 connections per host, and slow sounds would fill them.
 const audio = createAudio();
 audio.playMusic("level");
 setupAudioControls(
@@ -53,7 +57,4 @@ if (isTouchDevice) {
   setupTouchInput(canvas, state, onFire, () => void onRestart());
 }
 
-// Load assets and start
-const assets = await loadAssets();
-console.log("All assets loaded");
 startGameLoop(gameCtx, state, assets);

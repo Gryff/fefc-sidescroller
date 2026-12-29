@@ -26,8 +26,8 @@ One agent holds this at a time. Read it all before starting; update it before ha
 | 4 | Review and improve leg 3, in a real browser | done |
 | 5 | Critique and refine audio plan | done |
 | 6 | Implement audio | done |
-| 7 | Review and improve leg 6, in a real browser | running |
-| 8 | Docs sync | todo |
+| 7 | Review and improve leg 6, in a real browser | done |
+| 8 | Docs sync | running |
 
 ## Open issues
 - `WORLD.groundY` is fixed at page load, so the level sits at the wrong height after a resize or rotation. Already listed in `spec.md`; restart does not change it.
@@ -186,3 +186,33 @@ One agent holds this at a time. Read it all before starting; update it before ha
 
 **For leg 8**
 - `spec.md` still lists sound as not done. The M key is not mentioned anywhere the player can see.
+
+### Leg 7: review of audio
+**Fixed**
+- Slow sound files delayed the game: with each held for 10 s by a real server, the first frame took 10.2 s. They filled the browser's connections, so the background and joystick images waited. `main.ts` now creates the audio after `loadAssets()`; the first frame takes 0.2 s. Leg 5 missed this, probably because delays added in Playwright do not occupy connections.
+- The coin sound had the pitches of the Super Mario coin, and the win jingle started with the "Charge!" fanfare. Both have new notes. The lose jingle had no note marking it as minor; it now has one.
+- Volumes, from loudness after the compressor: music 0.3 to 0.4, `land` 0.2 to 0.25, `health` 0.4 to 0.3, win 0.5 to 0.4, lose 0.5 to 0.45. Win was 8 dB louder than the music and is now 4 dB louder.
+- New `game-loop.test.ts` (7 tests) covers the sound calls in the loop. `audio.md` corrected to match.
+
+**Verified in Chromium**
+- `audio.md` checklist items 1 to 11 pass on the dev server and the production build; item 12 was viewed on the dev server. On the build, game events ran on a small test level with real key presses.
+- Tab hiding used real tabs (headed Chromium), including six quick hide/show pairs and a quick sequence ending hidden.
+- Failed restart at three different points: overlay returns, no sound. The retry starts the music. Seven restarts in a row leave one looping source.
+- Leg 4's `desk.cjs`, `touch.cjs` and `play.cjs` all pass on the final code.
+- Boss fight mix peaks at 0.88. Every sound at one instant reaches 1.05, up from 0.98; play cannot produce that.
+- Music by its note data: all in A minor except G# over the E chord, and the melody fits the chords.
+- typecheck, lint, test (211) and build pass, with only the existing lint warning.
+
+**Not verified**
+- How anything sounds. The level melody matches no tune I know, but that is a judgement from the notes, not a search.
+- Safari, Firefox and real phones.
+
+**Left as is**
+- If M is the very first key pressed, about 30 ms of faint music (peak 0.04) can escape before the mute takes hold.
+- Mute uses the typed letter, so on keyboard layouts without a Latin M only the button works.
+- The order of audio and image loading in `main.ts` has no unit test, only the browser script.
+
+**For leg 8**
+- Scripts in `/tmp/claude-0/s/062521206277/scratchpad/leg7/`: `gaps.cjs`, `slow.cjs`, `hide.cjs` (run with `xvfb-run`), `loud.cjs`, `smoke.cjs`.
+- Section 7 of `game-states.md` is out of date: there is no restart sound; the level music starts again.
+- The M key is still not mentioned anywhere the player can see.

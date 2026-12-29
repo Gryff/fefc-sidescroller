@@ -5,16 +5,16 @@ const SFX = {
   bossHit: { url: "/audio/boss-hit.wav", volume: 0.45 },
   playerHurt: { url: "/audio/player-hurt.wav", volume: 0.5 },
   jump: { url: "/audio/jump.wav", volume: 0.2 },
-  land: { url: "/audio/land.wav", volume: 0.2 },
+  land: { url: "/audio/land.wav", volume: 0.25 },
   coin: { url: "/audio/coin.wav", volume: 0.3 },
-  health: { url: "/audio/health.wav", volume: 0.4 },
+  health: { url: "/audio/health.wav", volume: 0.3 },
 } as const;
 
 // One track plays at a time, so the jingles are tracks that do not loop.
 const MUSIC = {
-  level: { url: "/audio/level-1.wav", volume: 0.3, loop: true },
-  won: { url: "/audio/win.wav", volume: 0.5, loop: false },
-  lost: { url: "/audio/lose.wav", volume: 0.5, loop: false },
+  level: { url: "/audio/level-1.wav", volume: 0.4, loop: true },
+  won: { url: "/audio/win.wav", volume: 0.4, loop: false },
+  lost: { url: "/audio/lose.wav", volume: 0.45, loop: false },
 } as const;
 
 // Holding Space fires on every key repeat, about 30 times a second.
