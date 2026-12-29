@@ -1,136 +1,88 @@
 # Level Design System Research
 
+> **Status:** every step in this document is implemented, except the speed and damage power-ups. Corrected to match the code. See `spec.md` for current status.
+
 ## Current State
 
-The game has a clean ECS architecture, but currently has **no real concept of a "level"**:
+When this was written, the game had a clean ECS architecture but **no real concept of a "level"**. All of these gaps are closed:
 
 - ~~**No world coordinates** — everything is screen-relative. The "scrolling" system fakes it by shifting the background image offset and clamping the player to trigger zones.~~ ✅ World coordinates + camera system implemented.
-- ~~**Ground is a flat line** — `canvasHeight - 200`, no platforms or terrain.~~ ✅ Platforms + `platform-collision` system implemented (hardcoded spawns; level-loader still pending).
+- ~~**Ground is a flat line** — `canvasHeight - 200`, no platforms or terrain.~~ ✅ Platforms + `platform-collision` system implemented, spawned from level data.
 - ~~**No health/damage** — collisions are detected but have no consequence.~~ ✅ Health + damage system implemented.
-- ~~**One hardcoded boss** — placed at `canvas.width / 1.5` in screen coords.~~ ✅ Boss placed at `WORLD.width - 400` in world coords.
-- ~~**No world bounds** — the play area is effectively the canvas width.~~ ✅ `WORLD.width` (3200) with camera clamping.
+- ~~**One hardcoded boss** — placed at `canvas.width / 1.5` in screen coords.~~ ✅ Boss placed in world coords by the level file.
+- ~~**No world bounds** — the play area is effectively the canvas width.~~ ✅ `WORLD.width`, set from the level file, with camera clamping.
 
 ---
 
 ## What Needs to Change
 
-There are **three foundational changes** needed before level data can drive the game:
+There were **three foundational changes** needed before level data could drive the game. All are done:
 
 ### 1. World Coordinate System + Camera
 
-Right now, entities live in screen space. For a scrolling level, entities need **world positions** and a **camera** transforms world-to-screen at render time. The current `scrolling.ts` system would be replaced by a proper camera that tracks the player. This is the biggest architectural shift.
+✅ Done. Entities have **world positions** and a **camera** transforms world-to-screen at render time. `camera.ts` replaced the old `scrolling.ts`.
 
-- Camera has a `worldX` offset (simple 1D follow)
-- All rendering subtracts `camera.worldX` from entity positions
+- Camera has an `x` offset (1D follow with a dead zone)
+- All rendering subtracts `camera.x` from entity positions
 - Player, enemies, platforms all exist in world space
 - Level `width` defines how far the camera can scroll
 
 ### 2. New ECS Components
 
-Several new component stores are needed:
+All added, in `src/components/components.ts`:
 
 | Component | Purpose |
 |---|---|
 | ~~`Health`~~ | ~~`{ current: number, max: number }` for player + enemies + boss~~ ✅ Done |
-| ~~`Damage`~~ | ~~`{ amount: number }` for obstacles/enemies on contact~~ ✅ Done (no `cooldown`/i-frames yet) |
+| ~~`Damage`~~ | ~~`{ amount: number }` for obstacles/enemies on contact~~ ✅ Done. I-frames are a separate `Invulnerable` component: `{ remaining: number }` in ms |
 | ~~`Solid`~~ | ~~Tag — blocks movement (platforms, walls)~~ ✅ Done |
-| `Pickup` | `{ type: 'health' \| 'speed' \| 'damage', amount: number, duration?: number }` |
+| ~~`Pickup`~~ | ✅ Done as `{ kind: 'coin' \| 'health', value: number }`. `speed` and `damage` are not built |
 | ~~`PatrolAI`~~ | ~~`{ originX, originY, range, speed, direction }` — direction is a `Direction` string union, not `±1`~~ ✅ Done |
-| `BossTag` | Distinguished from regular enemies — triggers boss behavior (currently the boss reuses `EnemyTag`; dedicated `BossTag` not yet needed) |
+| ~~`BossTag`~~ | ✅ Done. The boss has it as well as `EnemyTag`. It selects the boss animation, the boss hit sound and the win. The boss has no AI and does not move |
 
 ### 3. New Systems
 
 | System | What it does |
 |---|---|
 | ~~`platform-collision`~~ | ~~Resolves solid entity overlaps — player lands on platforms, can't walk through walls~~ ✅ Done |
-| ~~`health-damage`~~ | ~~Applies damage from contact with enemies/obstacles~~ ✅ Done (no invincibility frames yet) |
-| `pickup-collection` | Detects player overlap with pickups, applies effect, removes entity |
+| ~~`health-damage`~~ | ~~Applies damage from contact with enemies/obstacles~~ ✅ Done, with i-frames counted down by `invulnerability`. Also handles projectile hits |
+| ~~`pickup-collection`~~ | ~~Detects player overlap with pickups, applies effect, removes entity~~ ✅ Done, in `pickups.ts` |
 | ~~`enemy-ai`~~ | ~~Drives patrol behavior (walk back and forth within range)~~ ✅ Done |
 | ~~`camera`~~ | ~~Follows player through the world, replaces current `scrolling.ts`~~ ✅ Done |
-| ~~`level-loader`~~ | ~~Reads JSON, spawns all entities into ECS stores~~ ✅ Done (platform + boss + walker types; obstacles/pickups still pending) |
+| ~~`level-loader`~~ | ~~Reads JSON, spawns all entities into ECS stores~~ ✅ Done, in `src/level/level-loader.ts` (platform, boss, walker, obstacle and pickup types) |
 
 ---
 
-## Proposed Level JSON Format
+## Level JSON Format
+
+What the loader accepts today, with one example of each entity type. The types are in `src/level/level-schema.ts`, and the full level is `public/levels/level-1.json`.
 
 ```json
 {
   "name": "Level 1 - The Gauntlet",
-  "world": {
-    "width": 4800,
-    "groundY": 500
-  },
-  "playerSpawn": { "x": 120, "y": 450 },
-  "background": "/background.png",
+  "world": { "width": 3200 },
+  "playerSpawn": { "x": 120, "y": 0 },
   "entities": [
-    {
-      "type": "platform",
-      "x": 400, "y": 400,
-      "width": 200, "height": 32
-    },
-    {
-      "type": "platform",
-      "x": 750, "y": 320,
-      "width": 120, "height": 32
-    },
-    {
-      "type": "platform",
-      "x": 1100, "y": 360,
-      "width": 250, "height": 32
-    },
-
-    {
-      "type": "obstacle",
-      "subtype": "spikes",
-      "x": 950, "y": 488,
-      "width": 64, "height": 24,
-      "damage": 1
-    },
-
+    { "type": "platform", "x": 500, "y": -70, "width": 200, "height": 24 },
+    { "type": "obstacle", "subtype": "spikes", "x": 720, "y": 0, "damage": 1 },
+    { "type": "pickup", "subtype": "coin", "x": 500, "y": -120, "value": 10 },
+    { "type": "pickup", "subtype": "health", "x": 2450, "y": -135, "value": 2 },
     {
       "type": "enemy",
       "subtype": "walker",
-      "x": 600, "y": 500,
+      "x": 1200,
+      "y": 0,
       "health": 2,
       "damage": 1,
-      "patrol": { "range": 100, "speed": 1.5 }
+      "patrol": { "range": 120, "speed": 1.5, "direction": "right" }
     },
-    {
-      "type": "enemy",
-      "subtype": "walker",
-      "x": 1800, "y": 500,
-      "health": 2,
-      "damage": 1,
-      "patrol": { "range": 150, "speed": 2 }
-    },
-
-    {
-      "type": "pickup",
-      "subtype": "health",
-      "x": 780, "y": 285,
-      "amount": 1
-    },
-    {
-      "type": "pickup",
-      "subtype": "speed",
-      "x": 1150, "y": 325,
-      "amount": 1.5,
-      "duration": 5000
-    },
-    {
-      "type": "pickup",
-      "subtype": "damage",
-      "x": 2400, "y": 460,
-      "amount": 2,
-      "duration": 8000
-    },
-
     {
       "type": "boss",
       "sprite": "/sprites/blackledge.png",
-      "x": 4400, "y": 500,
+      "x": 2800,
+      "y": 0,
       "health": 10,
-      "damage": 2,
+      "damage": 1,
       "spriteWidth": 96,
       "spriteHeight": 128,
       "frameCount": 2
@@ -139,12 +91,21 @@ Several new component stores are needed:
 }
 ```
 
+Differences from the original proposal:
+
+- `y` is an offset from the ground (`WORLD.groundY`), negative upwards, not an absolute position. `groundY` is not in the file: it is the window height at page load minus 200.
+- There is no `background` field. The image is hardcoded in `assets.ts`.
+- Obstacles have no `width` or `height`. The spike size is in `config.ts`.
+- `patrol` also needs a `direction`.
+- Pickups are `coin` or `health` and carry a `value`. There is no `amount` or `duration`.
+- An unknown `type` or `subtype` throws when the level spawns. Other entity fields are not checked.
+
 ### Key Design Decisions
 
 - **Flat entity array** — every entity in the level is one object. No nested sections. Easy to iterate, easy to add new types.
 - **`type` discriminator** — the loader switches on `type` to decide which components to attach.
-- **World coordinates** — `x`/`y` are in world space, not screen space. `world.groundY` is the baseline.
-- **Minimal but extensible** — platforms are just `x, y, width, height`. Enemies have `patrol` config. Pickups have `subtype` + `amount`. Boss has sprite info. Each type carries only the fields it needs.
+- **World coordinates** — `x` is in world space, not screen space. `y` is relative to the ground.
+- **Minimal but extensible** — platforms are just `x, y, width, height`. Enemies have `patrol` config. Pickups have `subtype` + `value`. Boss has sprite info. Each type carries only the fields it needs.
 - **One level = one file** — `public/levels/level-1.json`. Future levels are just more files.
 
 ---
@@ -153,18 +114,17 @@ Several new component stores are needed:
 
 ### Platforms
 
-Rectangular solids the player can stand on and collide with. Rendered as colored rectangles initially (no sprite needed). Collision resolution pushes the player out of overlap and sets `isOnGround = true` when landing from above.
+Rectangular solids the player can stand on and collide with. Rendered as colored rectangles. Collision resolution pushes the player out of overlap and sets the `grounded` tag when landing from above.
 
-- Components: `Position`, `Collider` (with `Solid` tag), `Sprite` (optional — colored rect fallback)
+- Components: `Position`, `Collider`, `Solid`
 - No velocity, no AI — completely static
 
 ### Obstacles
 
-Environmental hazards that deal damage on contact. Static, like spikes on the ground or a fire pit. Different from enemies — they can't be killed.
+Environmental hazards that deal damage on contact. Different from enemies — they can't be killed. `spikes` is the only subtype so far, with a static image.
 
-- Components: `Position`, `Collider`, `Damage`
-- Subtype determines sprite/rendering
-- Collision with player triggers damage + invincibility frames
+- Components: `Position`, `Collider`, `Sprite`, `Damage`, `ObstacleTag`
+- Collision with player triggers damage + invulnerability frames
 
 ### Enemies (walkers)
 
@@ -172,62 +132,63 @@ Simple patrol enemies. Walk back and forth on a platform or the ground. Take dam
 
 - Components: `Position`, `Velocity`, `Collider`, `Sprite`, `EnemyTag`, `Health`, `Damage`, `PatrolAI`
 - AI: move in `direction` at `speed`, reverse when `range` from `originX` is exceeded
-- Die when health reaches 0 (remove entity or play death animation)
+- Removed when health reaches 0, with no death animation
 - Reuse the existing collision layer/mask system
 
 ### Pickups
 
-Collectible items that the player walks over. Three subtypes:
+Collectible items that the player walks over.
 
-| Subtype | Effect |
-|---|---|
-| `health` | Restores `amount` HP to player |
-| `speed` | Multiplies player speed by `amount` for `duration` ms |
-| `damage` | Multiplies projectile damage by `amount` for `duration` ms |
+| Subtype | Effect | Status |
+|---|---|---|
+| `coin` | Adds `value` to the score | ✅ Done (not in the original proposal) |
+| `health` | Restores `value` HP to player, up to the maximum | ✅ Done |
+| `speed` | Multiplies player speed for a limited time | Not built |
+| `damage` | Multiplies projectile damage for a limited time | Not built (every projectile hit removes 1 health) |
 
-- Components: `Position`, `Collider`, `Pickup`
+- Components: `Position`, `Collider`, `Sprite`, `Pickup`, `PickupTag`
 - On overlap with player: apply effect, destroy entity
-- Rendered as simple sprites or colored circles initially
+- Both kinds are drawn with the donut sprite for now
 
 ### Boss
 
-Special enemy at the end of the level. Has more health, deals more damage. The existing `blackledge` sprite and boss animation system slot right in. The key change is giving it actual health that depletes when hit by projectiles.
+Special enemy at the end of the level. Has more health than a walker (10 against 2 in level 1) and deals the same damage. It uses the `blackledge` sprite, stands still, and loses health when hit by projectiles. Killing it wins the game.
 
-- Components: same as enemy + `BossTag`
-- Existing `boss-animation.ts` and `projectile-hits.ts` stay mostly the same
-- Add health bar rendering above the boss
+- Components: same as enemy + `BossTag`, without `Velocity` and `PatrolAI`
+- `boss-animation.ts` animates it, `health-damage.ts` handles projectile hits
+- A health bar is drawn above it, as above everything with health
 
 ---
 
 ## Collision Layer Expansion
 
-Current layers need expanding for the new entity types:
+✅ Done. The layers and masks in `config.ts`:
 
 ```
-PLAYER:     0b000001   mask: ENEMY | OBSTACLE | PICKUP | PLATFORM
+PLAYER:     0b000001   mask: ENEMY | PLATFORM | OBSTACLE | PICKUP
 ENEMY:      0b000010   mask: PLAYER | PROJECTILE | PLATFORM
 PROJECTILE: 0b000100   mask: ENEMY
-OBSTACLE:   0b001000   mask: PLAYER
-PICKUP:     0b010000   mask: PLAYER
-PLATFORM:   0b100000   mask: PLAYER | ENEMY
+PLATFORM:   0b001000   mask: PLAYER | ENEMY
+OBSTACLE:   0b010000   mask: PLAYER
+PICKUP:     0b100000   mask: PLAYER
 ```
 
-Platform collision is special — it needs to **resolve** overlaps (push entities out), not just detect them. This means the collision system needs a response phase, not just event recording.
+Platform collision is special — it needs to **resolve** overlaps (push entities out), not just detect them. `platform-collision.ts` does this, separately from the event recording in `collision.ts`.
 
 ---
 
 ## Implementation Order
 
-Build in layers, each one testable independently:
+Built in layers, each one testable independently:
 
 1. ~~**World coords + camera** — Replace scrolling system, make rendering camera-aware. Game looks the same but is now world-coordinate based.~~ ✅ Done
 2. ~~**Platforms** — Add `Solid` component, `PLATFORM` collision layer, and a `platform-collision` system that resolves overlaps directionally. Spawn a handful of hardcoded platforms in world space so the system can be developed and tested without a level loader. Player can now jump between platforms.~~ ✅ Done
-3. ~~**Level loader** — Read JSON, spawn platform entities from data. Replaces hardcoded platforms.~~ ✅ Done (platforms + boss + walkers loaded from `public/levels/level-1.json`)
-4. ~~**Health + damage system** — Add health to player and boss. Existing projectile hits now reduce boss HP. Contact damage from boss hurts player. HUD shows health.~~ ✅ Done
-5. ~~**Enemies** — Walker enemies with patrol AI, spawned from level data. Take damage from projectiles, deal contact damage.~~ ✅ Done (component-driven contact damage via `Damage`; walker uses player asset-pack sprite as a placeholder rather than a colored rect)
-6. **Obstacles** — Static hazards loaded from level data that deal damage.
-7. **Pickups** — Health and power-up items scattered through the level.
-8. **Level completion** — Boss death triggers win state.
+3. ~~**Level loader** — Read JSON, spawn platform entities from data. Replaces hardcoded platforms.~~ ✅ Done (all entities are loaded from `public/levels/level-1.json`)
+4. ~~**Health + damage system** — Add health to player and boss. Existing projectile hits now reduce boss HP. Contact damage from boss hurts player. HUD shows health.~~ ✅ Done (health is shown by floating bars, not in the HUD)
+5. ~~**Enemies** — Walker enemies with patrol AI, spawned from level data. Take damage from projectiles, deal contact damage.~~ ✅ Done (component-driven contact damage via `Damage`; walker uses asset-pack character sprites rather than a colored rect)
+6. ~~**Obstacles** — Static hazards loaded from level data that deal damage.~~ ✅ Done (floor spikes)
+7. **Pickups** — Health and power-up items scattered through the level. Coins and health ✅ done; speed and damage power-ups not built.
+8. ~~**Level completion** — Boss death triggers win state.~~ ✅ Done (see `meta/plans/game-states.md`). A level without a boss cannot be won, and there is no next level yet.
 
 ---
 
@@ -239,7 +200,7 @@ Platform collision is the first system with a **resolution phase**, so it warran
 
 ### `platform-collision.test.ts` cases
 
-1. **Land from above** — falling entity overlapping platform top snaps to platform top, `velocity.y` zeros, `isOnGround = true`.
+1. **Land from above** — falling entity overlapping platform top snaps to platform top, `velocity.y` zeros, `grounded` is set.
 2. **No-op when clear** — entity resting above platform with no overlap is not moved.
 3. **Bonk from below** — rising entity overlapping platform bottom snaps down, upward `velocity.y` is cancelled.
 4. **Block from left** — entity moving right into platform side snaps to platform's left edge, `velocity.x` zeros.
@@ -247,7 +208,7 @@ Platform collision is the first system with a **resolution phase**, so it warran
 6. **Shallowest-axis resolution** — corner overlap resolves along the axis with smaller penetration (standard MTV behavior).
 7. **Mask filtering** — entities not masked against `PLATFORM` (e.g. projectiles) pass through; no resolution applied.
 8. **Multiple platforms** — entity falling through a gap between stacked platforms lands on the higher one.
-9. **`isOnGround` clears** — entity walked off a platform edge is no longer grounded next tick.
+9. **`grounded` clears** — entity walked off a platform edge is no longer grounded next tick.
 10. **Platforms are static** — platform position/velocity unchanged after resolution.
 
 ### Out of scope for these tests
@@ -260,10 +221,10 @@ Platform collision is the first system with a **resolution phase**, so it warran
 
 ## What Stays the Same
 
-The core architecture is solid for this. These things don't need to change:
+The core architecture was solid for this. What the level work left in place:
 
 - **ECS pattern** — sparse stores + systems + queries. New components/systems slot right in.
 - **Sprite/animation system** — works for any entity already.
-- **Input system** — untouched.
-- **Projectile system** — pool + spawn + hit detection. Now reduces enemy HP via `health-damage` system.
+- **Input system** — same controls; `player-input.ts` now sets velocity instead of position.
+- **Projectile system** — pool + spawn. Hits now reduce enemy HP via `health-damage` system.
 - **Game loop structure** — just more systems added to the `update()` call.

@@ -1,5 +1,7 @@
 # Obstacles (Floor Spikes) Plan
 
+> **Status:** implemented; kept as a historical record. Since then, the player has invulnerability frames, so standing on a spike costs one hit per second, not one per frame.
+
 Implementation plan for **step 6** of `level-design-research.md`: static environmental hazards loaded from level data that deal damage to the player on contact. Builds on the patterns established in `enemy-plan.md` (component-driven `Damage`, discriminated `LevelEntity` union, layer/mask collision).
 
 > **Revision:** this plan originally assumed an animated spike asset pack (4 variants, 3–5 keyframes each). The actual asset is a single static image, `public/spikes.png`, so the variant registry and animation wiring were dropped. Spike animation (and per-variant art) is a follow-up; the schema and `createSpike` are shaped so it can be added without touching level data.

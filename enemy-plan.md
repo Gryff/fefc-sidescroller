@@ -1,5 +1,7 @@
 # Enemy + Patrol AI Plan
 
+> **Status:** implemented; kept as a historical record. Since then: walkers use asset-pack sprites, not a colored rect, so `createWalker` is async; `updateProjectileHits` was merged into `updateHealthDamage`; `resolveWorldGround` covers every non-flying entity; and the player has invulnerability frames.
+
 Implementation plan for step 5 of `level-design-research.md`: walker enemies spawned from level data that patrol back and forth (or up and down) and deal contact damage to the player.
 
 ## Scope

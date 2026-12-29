@@ -1,6 +1,6 @@
 # Audio Plan
 
-Sound effects and looping music, using Web Audio and no dependencies. Implemented; see "Deviations" for what differs from the approved plan.
+Sound effects and looping music, using Web Audio and no dependencies. **Status: implemented.** See "Deviations" for what differs from the approved plan.
 
 ## What changed from the first draft and why
 
@@ -67,7 +67,7 @@ Synthesis at runtime was rejected. It would save about 1.5 MB of downloads, but 
 - **Same output every run:** noise comes from a seeded generator, not `Math.random`. The seed is reset for each sound, so removing one does not change the others.
 - **Levels:** every file is normalised to a peak of 0.9. The script throws if a file is near silent, peaks above 0.95, or does not start and end near zero.
 
-**Music:** original, 16 bars of 4/4 at 128 BPM, exactly 30 s. It has a melody, a bass line, an arpeggio and light drums. The chords are Am F C G, Am F G Am, Dm Am F C, Dm F G E; the last chord leads back to the first. The G# in the melody belongs to that E chord; every other note is in A minor.
+**Music:** original, 16 bars of 4/4 at 128 BPM, exactly 30 s. It has a melody, a bass line, an arpeggio and light drums. The chords are Am F C G, Am F G Am, Dm Am F C, Dm F G E; the last chord leads back to the first. The only note outside A minor is the G#, which belongs to that E chord.
 
 **Jingles:** win climbs in C major (C E D F E G C). Lose falls through A minor (A G# E C A). When changing a tune, check that it is not a known one.
 

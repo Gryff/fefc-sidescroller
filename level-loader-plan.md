@@ -1,5 +1,7 @@
 # Level Loader Plan
 
+> **Status:** implemented; kept as a historical record. The loader now also spawns walkers, obstacles and pickups, and a boss entry needs a `damage` field. See `src/level/level-schema.ts` for the current format.
+
 Implementation plan for step 3 of `level-design-research.md`: replace hardcoded platform/boss spawning with JSON-driven level data.
 
 ## Scope

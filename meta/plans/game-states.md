@@ -1,5 +1,7 @@
 # Win / lose / restart
 
+**Status: implemented.** The audio work (`audio.md`) later added sound calls to `game-loop.ts` and `main.ts`, and more result fields to `updateHealthDamage`; the code below leaves them out.
+
 Killing the boss wins, player health reaching 0 loses. Both show an on-canvas overlay with the outcome, score and how to restart. Restart works by keyboard and touch, any number of times, without a reload. Menus and pause are out of scope.
 
 ## Shape
@@ -61,7 +63,7 @@ If spawning fails, log the error and go back to the previous outcome so the play
 - **No half-built frames:** `restarting` skips update and render, so the canvas keeps its last frame (the overlay) until the level is ready. `lastTimestamp` keeps advancing, so there is no time jump.
 - **No image cache needed.** `createSprite` makes new `Image` objects and awaits `decode()`, but re-spawning level 1 took 1 to 11 ms in headless Chromium against the dev server, at most one frame. The background, joystick and projectile images are never reloaded.
 - **One initial state:** `createGameState()` is used at boot and on restart, so a new field cannot be forgotten. It reads `WORLD.width`, so call it after `spawnLevel`.
-- **Stale references:** `Object.assign` replaces the nested objects. Today the input setup functions capture `state.player`, `state.joystick` and `state.fireButton`, and would go on writing to the old ones. They must take `state` and read `state.x` inside each handler; do not destructure outside a handler.
+- **Stale references:** `Object.assign` replaces the nested objects. The input setup functions used to capture `state.player`, `state.joystick` and `state.fireButton`, and would have gone on writing to the old ones. They take `state` and read `state.x` inside each handler; do not destructure outside a handler.
 - **Held keys:** the new player starts with empty `input`. A movement key held through the restart takes effect on its next key-repeat event, otherwise when pressed again. A finger held on the joystick is likewise released.
 
 ### 4. Avoiding accidental restarts
@@ -86,7 +88,7 @@ A pure `overlayLayout(width, height)` returns text positions, font sizes and the
 - A resize clears the canvas. During `restarting` that means a blank canvas for a few milliseconds; accepted.
 
 ### 7. Audio hooks
-Win and lose sounds attach where the loop calls `endGame`, and the restart sound attaches in `main.ts` where `restartGame` is called.
+The win and lose jingles start where the loop calls `endGame`. Restart has no sound of its own: `onRestart` in `main.ts` starts the level music again once `restartGame` has succeeded.
 
 ## Changes by file
 
@@ -126,7 +128,7 @@ if (state.phase !== "lost") updatePlayerAnimation(state.player, delta);
 
 **`src/config.ts`**: an `OVERLAY` constant for colours, sizes and offsets.
 
-**`src/main.ts`**: use `createGameState()`; define one `onRestart` as `void restartGame(state, () => spawnLevel(level))`; pass `state`, `onFire` and `onRestart` to both setup functions.
+**`src/main.ts`**: use `createGameState()`; define one `onRestart` that calls `restartGame(state, () => spawnLevel(level))`; pass `state`, `onFire` and `onRestart` to both setup functions.
 
 ## Tests (vitest, no DOM)
 
@@ -156,7 +158,7 @@ if (state.phase !== "lost") updatePlayerAnimation(state.player, delta);
 
 `touch.test.ts`: hit areas match the drawing, resting fingers are ignored, releasing the joystick stops the player, and nothing but the button works after the end.
 
-The gating in `game-loop.ts` and the keyboard event wiring are covered by the browser checks only.
+The keyboard event wiring and most of the gating in `game-loop.ts` are covered by the browser checks only. `game-loop.test.ts`, added with the audio, tests the loop's sounds and outcomes.
 
 ## Browser checklist
 Playwright 1.63 is installed globally with Chromium. In dev mode, a page script can `import("/src/ecs/stores.ts")` to get the live stores, for example to set boss or player health to 1.

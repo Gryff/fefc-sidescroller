@@ -27,9 +27,10 @@ One agent holds this at a time. Read it all before starting; update it before ha
 | 5 | Critique and refine audio plan | done |
 | 6 | Implement audio | done |
 | 7 | Review and improve leg 6, in a real browser | done |
-| 8 | Docs sync | running |
+| 8 | Docs sync | done |
 
 ## Open issues
+All of these are now listed in `spec.md`.
 - `WORLD.groundY` is fixed at page load, so the level sits at the wrong height after a resize or rotation. Already listed in `spec.md`; restart does not change it.
 - A health pickup collected on the tick the player dies would refill the bar behind "GAME OVER". Not reachable in level 1: its only health pickup is out of reach of anything harmful.
 - `createCanvas` sets `imageSmoothingEnabled = false` before the first `resizeCanvas()`, and setting the canvas size resets it, so sprites are drawn smoothed. (Leg 4, found by reading the code.)
@@ -216,3 +217,18 @@ One agent holds this at a time. Read it all before starting; update it before ha
 - Scripts in `/tmp/claude-0/s/062521206277/scratchpad/leg7/`: `gaps.cjs`, `slow.cjs`, `hide.cjs` (run with `xvfb-run`), `loud.cjs`, `smoke.cjs`.
 - Section 7 of `game-states.md` is out of date: there is no restart sound; the level music starts again.
 - The M key is still not mentioned anywhere the player can see.
+
+### Leg 8: docs sync
+**Changed** (docs only)
+- `spec.md`: feature statuses, stale descriptions, and the "To Fix" list. Two fixed items removed; the open issues above added, plus missing on-screen controls and gravity on vertical walkers.
+- `level-design-research.md`: statuses, file names, pickups, boss and collision layers. The proposed JSON is replaced by the format the loader accepts, with a list of differences.
+- `audio.md`, `meta/plans/game-states.md`: marked implemented. Section 7 of `game-states.md` no longer mentions a restart sound.
+- `enemy-plan.md`, `obstacles-plan.md`, `level-loader-plan.md`, `collision-detection.md`: a short status note at the top; the plans themselves are unchanged, except that the "Status" heading in `collision-detection.md` now says "(when written)".
+
+**Verified**
+- Statements were checked by reading the source, the level file and the tests.
+- Setting the canvas size turns image smoothing back on: confirmed in headless Chromium, on a bare canvas.
+- typecheck, lint, test (211) and build pass.
+
+**Not verified**
+- Measured figures in `audio.md` (loudness, peaks, seam) and `game-states.md` (respawn time, text widths) were left as earlier legs recorded them.
