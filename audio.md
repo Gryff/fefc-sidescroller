@@ -1,161 +1,180 @@
-# Audio Module Plan
+# Audio Plan
 
-Implementation plan for `src/audio.ts`: a small Web Audio wrapper that adds SFX and background music without pulling in a dependency.
+Sound effects and looping music, using Web Audio and no dependencies. Not implemented yet.
 
-## Scope
+## What changed from the first draft and why
 
-- One-shot sound effects triggered by gameplay events (projectile fire, enemy hit, boss hit, player damage, platform land).
-- Looping background music with a clean start/stop.
-- Independent volume control for SFX and music buses.
-- Browser autoplay policy handled (AudioContext resumed on first user gesture).
+| First draft | Now | Why |
+|---|---|---|
+| Download assets from freesound.org and opengameart.org | A committed script generates original WAV files | The sites are not reachable from the build environment, and downloads need licence checks. |
+| `.mp3` files | `.wav` files | WAV has no encoder padding, which can leave a gap in a loop. The script can also write it without an encoder. |
+| Systems call `audio.playSfx()` through `gameCtx` | Systems return events and the game loop plays the sounds | Systems and their tests stay free of audio. `updateHealthDamage` and `updatePickups` already return events. |
+| Hit sound in `projectile-hits.ts` | `updateHealthDamage` | That file no longer exists. |
+| Landing detected inside `updatePlatformCollision` | Time in the air, measured after `resolveWorldGround` | Platform collision never sees landings on the floor, and it clears `grounded` every tick. See "Landing". |
+| Boot waits for `loadAudio()` | `createAudio()` returns at once and loads in the background | A slow or failed download must not delay or stop the game. |
+| Unlock once, with `{ once: true }` | Listeners stay for the life of the page | If the first resume fails, a one-shot listener is already gone. iOS can also interrupt audio later. |
+| Unlock on `touchstart` or `pointerdown` | Unlock on `keydown`, `touchend` and `click` | A touch only counts as user activation when the finger lifts. |
+| `stopMusic()`, two gain buses, volume setters | One music channel, a volume constant per sound, one master gain | Nothing would call the setters, and per-sound volumes make replacement recordings easy to balance. |
+| Overlapping shots "are what we want" | At most one of each sound every 80 ms | Holding Space fires on every key repeat, about 30 times a second. |
+| Mute left open | M key, on-screen button, saved choice | Players of web games expect it. |
+| No win, lose, coin, health or jump sounds | Added | Those events now exist, or were missed. |
 
-Out of scope: positional/3D audio, dynamic mixing, audio sprites, crossfades between tracks.
+Out of scope: positional audio, music per level, volume sliders, a pause menu.
 
-## 1. Asset Location & Format
+## Sounds
 
-- New directory: `public/audio/`
-  - `public/audio/sfx/` — short one-shots (`projectile.mp3`, `hit.mp3`, `boss-hit.mp3`, `player-hurt.mp3`, `land.mp3`)
-  - `public/audio/music/` — looping tracks (`level-1.mp3`)
-- Format: `.mp3` (universal browser support, smaller than `.wav`). `.ogg` is an option if we want higher quality at same size, but `.mp3` avoids the Safari edge cases.
-- Keep SFX under ~100KB each; music under ~2MB (loop-friendly).
+| Sound | Trigger | Volume |
+|---|---|---|
+| `shoot` | `onFire` in `main.ts` | 0.25 |
+| `enemyHit` | a projectile hits a walker, killing it or not | 0.4 |
+| `bossHit` | a projectile hits the boss, including the last hit | 0.45 |
+| `playerHurt` | the player loses health, including the last hit | 0.5 |
+| `jump` | jump impulse applied | 0.2 |
+| `land` | the player lands after at least 100 ms in the air | 0.2 |
+| `coin` | coin collected | 0.3 |
+| `health` | health pickup collected | 0.4 |
 
-## 2. Module Shape
+Music is one channel: starting a track fades out the previous one over 150 ms.
 
-`src/audio.ts` exports:
+| Track | When | Loops | Volume |
+|---|---|---|---|
+| `level` | boot, and after a successful restart (from the beginning) | yes | 0.3 |
+| `won` | win | no, then silence | 0.5 |
+| `lost` | loss | no, then silence | 0.5 |
 
+- The jingles are tracks, not effects, so an early restart cuts them off instead of playing the level music over them.
+- Restart has no sound of its own; the music starting again is the feedback.
+- If a restart fails, the overlay returns and the music stays off.
+
+## Design
+
+### Assets: generated files
+`scripts/generate-audio.mjs` is a plain Node script with no dependencies. It synthesises every sound and writes 16-bit mono 22.05 kHz WAV files to `public/audio/`. The script and the files are both committed. The build does not run it.
+
+Synthesis at runtime was rejected. It would save about 1.5 MB of downloads, but it adds synthesis code to the game, runs on the player's main thread, and would need a second code path for real recordings.
+
+- **To swap in a recording:** put the file in `public/audio/`, then change its `url` and `volume` in `src/audio.ts`. Any format the browser decodes will work. Delete its entry from the script, or the next run writes the old file again.
+- **Same output every run:** noise comes from a seeded generator, not `Math.random`.
+- **Levels:** every file is normalised to a peak of 0.9. The script throws if a file is near silent, peaks above 0.95, or does not start and end near zero.
+
+**Music:** original, 16 bars of 4/4 at 128 BPM, exactly 30 s. It has a melody, a bass line, an arpeggio and light drums. The chords are Am F C G, Am F G Am, Dm Am F C, Dm F G E; the last chord leads back to the first.
+
+**Loop seam:** every note must start at zero, and end at zero no later than the last sample. This matters because the browser resamples the file to the device rate, which distorts the first and last samples. A continuous tone that loops perfectly in the file clicked after resampling: the jump at the seam was 0.24, against a normal step of 0.014. With notes that start and end at zero, the prototype track had a seam step of 0.006 (its largest normal step was 0.13) and 1.2 ms of quiet.
+
+### `src/audio.ts`
 ```ts
-export interface AudioSystem {
+export interface GameAudio {
   playSfx(name: SfxName): void;
   playMusic(name: MusicName): void;
-  stopMusic(): void;
-  setSfxVolume(v: number): void;   // 0..1
-  setMusicVolume(v: number): void; // 0..1
-  unlock(): void;                  // call from first user gesture
+  resume(): void;
+  suspend(): void;
+  isMuted(): boolean;
+  toggleMuted(): void;
 }
-
-export async function loadAudio(): Promise<AudioSystem>;
+export function createAudio(): GameAudio; // synchronous, never throws
 ```
 
-Internal structure:
+Two `as const` tables, `SFX` and `MUSIC`, hold `url` and `volume` (plus `loop` for music). `SfxName` and `MusicName` are their keys.
 
-- Single `AudioContext` created lazily (constructed on first `loadAudio` call, but `resume()` only on user gesture — see §5).
-- Two `GainNode`s wired to `context.destination`: `sfxBus` and `musicBus`. Per-bus volume is just `gain.value`.
-- `Map<SfxName, AudioBuffer>` and `Map<MusicName, AudioBuffer>` populated at load time.
-- Current music `AudioBufferSourceNode` tracked on a field so `stopMusic` / `playMusic` can cancel the previous loop.
+Signal path: source → volume gain → master gain (0 when muted) → `DynamicsCompressorNode` with default settings → destination.
 
-### Name types
+- **No `AudioContext`:** construct it in a `try`. On failure, warn once and return an object whose playback methods do nothing. Mute still toggles and saves.
+- **Loading:** fetch and decode each file separately, each with its own `catch` that warns. One missing file silences one sound. Vite answers an unknown path with `index.html` and status 200, so the decode error must be caught too.
+- **`playSfx`** does nothing if the context is not `running`, the sound is not loaded, or it last played under 80 ms ago by `ctx.currentTime`. The `running` check matters: sounds started while suspended would all play together on resume.
+- **`playMusic`** records the wanted track, fades out the current one, and starts the new one if it is loaded. Otherwise the track starts when its load finishes, provided it is still wanted. It may be called before unlock: a source started on a suspended context begins when the context resumes.
+- **`resume`** always calls `ctx.resume()` and ignores rejection. Do not skip it when `state` is `"running"`: a suspend still in progress reads as running, and the game would stay silent.
+- **Mute** changes only the master gain, with `setTargetAtTime` to avoid a click. Music keeps its place.
+- **Saved choice:** `localStorage` key `fefc-muted`, `"1"` or `"0"`. Merely reading `window.localStorage` can throw, so wrap both the read and the write. Default is not muted.
 
-```ts
-type SfxName = "projectile" | "hit" | "boss-hit" | "player-hurt" | "land";
-type MusicName = "level-1";
-```
+### `src/input/audio-controls.ts`
+`setupAudioControls(audio, button)` registers everything once:
 
-A const map from name → file path lives in the module so callers never pass raw paths.
+- `keydown`, `touchend` and `click` on `window`, in the capture phase: `audio.resume()`. Never removed.
+- `visibilitychange`: `suspend()` when hidden, `resume()` when visible. If the browser refuses, the next gesture resumes.
+- M toggles mute in every phase. Use `event.key`, since M is a mnemonic and moves with the keyboard layout. Ignore repeats and presses with Ctrl, Cmd or Alt.
+- The button toggles on `pointerdown`, with `preventDefault()`. A `click` handler fails while another finger holds the joystick: Chromium sends no `click` for a second finger. `preventDefault()` also keeps focus off the button, so Space and Enter cannot press it.
+- The label is `Sound on` or `Sound off`, set at startup and after each toggle.
 
-## 3. Loading
+The button is a DOM element, not drawn on the canvas. That needs no hit testing, works for mouse and touch, and stays available over the win and lose overlay.
 
-`loadAudio()`:
+The first shot is silent if that key press is also what unlocks audio. On touch, sound starts when the first finger lifts, so a player who holds the joystick hears nothing until then. Both are accepted.
 
-1. Construct `AudioContext` (`new (window.AudioContext || window.webkitAudioContext)()`).
-2. Create `sfxBus` and `musicBus` gain nodes, default `gain = 0.8` and `0.5` respectively (music quieter than SFX is the usual feel).
-3. For every entry in the sfx + music path maps, in parallel:
-   - `fetch(path)` → `arrayBuffer()` → `context.decodeAudioData(buf)` → store in the right map.
-4. Return the `AudioSystem` interface.
+### Landing
+After `resolveWorldGround`, `grounded` is reliable: running `updatePhysics`, `updatePlatformCollision` and `resolveWorldGround` for 300 ticks on the floor and on a platform showed no flicker, at frame rates from 10 to 240 fps. A plain "was in the air, now grounded" check still misfires twice:
+- on the first tick after a spawn, because `grounded` starts empty;
+- on a platform after any tick with a zero delta, which includes the first tick of the game.
 
-Hook into `main.ts` alongside `loadAssets()` — run both in `Promise.all` so audio decode happens in parallel with image decode.
+So count air time instead. `updateLanding(player, delta)` adds `delta` to `player.airMs` while the player is not grounded. Once grounded, it resets the count and returns true if it had reached 100 ms. In simulated runs this counted every landing and gave no false ones. `createGameState` resets `airMs` on restart.
 
-## 4. Playback
+### Clipping
+Measured in Chromium with `OfflineAudioContext`, using the volumes above:
 
-### `playSfx(name)`
-
-- Look up buffer; if missing, warn and return (don't throw — audio should never crash gameplay).
-- Create a fresh `AudioBufferSourceNode` each call (sources are one-shot and GC themselves after `onended`).
-- Connect → `sfxBus` → destination. Call `.start(0)`.
-- Overlapping calls naturally layer (e.g. rapid-fire projectiles), which is what we want.
-
-### `playMusic(name)`
-
-- If a track is already playing, stop it first (`currentMusicSource.stop()`).
-- Create `AudioBufferSourceNode` with `loop = true`, connect to `musicBus`, `start(0)`, store reference.
-
-### `stopMusic()`
-
-- If `currentMusicSource` exists, `.stop()` and null it out.
-
-## 5. Autoplay Unlock
-
-Browsers suspend `AudioContext` until a user gesture. Strategy:
-
-- `unlock()` calls `context.resume()` and is idempotent.
-- In `main.ts`, attach `unlock` to the first `keydown`, `click`, and `touchstart` (once each, `{ once: true }`).
-- On touch devices the existing joystick/fire handlers in `src/input/touch.ts` are a natural hook — call `audio.unlock()` from inside `setupTouchInput`'s first real interaction.
-
-Music can't start until after unlock, so `playMusic("level-1")` is deferred: called from inside the same first-gesture handler that runs `unlock()`, not from bootstrap.
-
-## 6. Integration Points
-
-Wire the `AudioSystem` into `GameContext` (`src/types.ts`) so systems can access it without a global:
-
-```ts
-export interface GameContext {
-  // ...existing fields...
-  audio: AudioSystem;
-}
-```
-
-Then fire events from:
-
-| Event | File | Trigger |
+| Mix | Peak without compressor | Peak with |
 |---|---|---|
-| projectile spawn | `src/systems/projectile.ts` (`spawnProjectile`) | on every spawn |
-| projectile hits enemy/boss | `src/systems/projectile-hits.ts` | on hit detected |
-| player takes damage | `src/systems/health-damage.ts` | when player health decrements |
-| land on platform | `src/systems/platform-collision.ts` | transition from airborne → grounded |
+| Music alone | 0.27 | 0.37 |
+| Boss fight with Space held | 0.99 | 0.86 |
+| Every effect and the win jingle at the same instant | 1.41 | 0.97 |
 
-Each call is one line: `gameCtx.audio.playSfx("projectile")`. Systems that don't currently receive `gameCtx` get it threaded through (small refactor — most already do).
+The compressor raises quiet passages slightly, which is why music alone peaks higher with it. Volumes were balanced by measurement, not by ear.
 
-## 7. Bootstrap Changes
+## Changes by file
 
-`src/main.ts`:
+- **`scripts/generate-audio.mjs`**, **`public/audio/*.wav`** (new): `shoot`, `enemy-hit`, `boss-hit`, `player-hurt`, `jump`, `land`, `coin`, `health`, `win`, `lose`, `level-1`.
+- **`src/audio.ts`**, **`src/input/audio-controls.ts`** (new): as above.
+- **`src/systems/landing.ts`** (new): `updateLanding(player: PlayerState, delta: number): boolean`.
+- **`src/types.ts`**: `airMs: number` in `PlayerState`; `audio: GameAudio` in `GameContext`.
+- **`src/game-state.ts`**: `airMs: 0`.
+- **`src/config.ts`**: `LANDING = { minAirMs: 100 }`.
+- **`src/systems/physics.ts`**: `updatePhysics` returns `{ playerJumped: boolean }`.
+- **`src/systems/health-damage.ts`**: also return `enemyHit`, `bossHit` and `playerHit`. Read `bossTag` before `destroyEntity`. `playerHit` is true only when health is lost, not during i-frames.
+- **`src/systems/pickups.ts`**: also return `coinCollected` and `healthCollected`. Do not infer a coin from `scoreDelta`.
+- **`src/game-loop.ts`**: play sounds from those results, and call `audio.playMusic(outcome)` next to `endGame` (track names match the outcomes). Call `updateLanding` after `resolveWorldGround`.
+- **`src/main.ts`**:
+  - Call `createAudio()`, `playMusic("level")` and `setupAudioControls` just before the input setup. By then the level has loaded, so sounds compete with fewer images, and `onFire` can never run before `audio` exists.
+  - `onFire` also plays `shoot`.
+  - `onRestart` calls `playMusic("level")` after `restartGame` resolves, only if `state.phase === "playing"`.
+- **`index.html`**: `<button id="soundButton" type="button" tabindex="-1">`, fixed at the top right, at least 44 px high, with `touch-action: manipulation`.
 
-```ts
-const [assets, audio] = await Promise.all([loadAssets(), loadAudio()]);
+## Tests (vitest, no DOM)
 
-const gameCtx: GameContext = {
-  canvas,
-  ctx,
-  projectileSpriteTemplate,
-  isTouchDevice,
-  audio,
-};
+Stub `AudioContext`, `fetch` and `localStorage` with `vi.stubGlobal`.
 
-const startAudio = () => {
-  audio.unlock();
-  audio.playMusic("level-1");
-};
-window.addEventListener("keydown", startAudio, { once: true });
-window.addEventListener("pointerdown", startAudio, { once: true });
-```
+`audio.test.ts`
+- No `AudioContext`, or a constructor that throws: every method is safe, and mute still toggles.
+- One failed fetch and one failed decode: other sounds still play.
+- `playSfx`: silent while suspended; a second call within 80 ms is dropped and a later one plays; different sounds do not block each other.
+- `playMusic` before loading starts once loaded; if a different track was requested meanwhile, only that one starts.
+- `playMusic` stops the previous track; `level` loops and the jingles do not.
+- A rejected `resume()` causes no unhandled rejection, and a later call tries again.
+- Mute: starts from the saved value, sets the master gain, saves; works when `localStorage` throws.
 
-## 8. Testing
+`audio-controls.test.ts`: with fake targets, M toggles once and ignores repeats and Ctrl/Cmd/Alt; a second gesture still resumes after a failed first one; hiding suspends and showing resumes.
 
-- `src/__tests__/audio.test.ts`: mock `AudioContext` / `fetch` / `decodeAudioData` and assert:
-  - `loadAudio` decodes every declared path.
-  - `playSfx` creates a source node connected to the sfx bus.
-  - `playMusic` sets `loop = true` and cancels prior track on second call.
-  - `setSfxVolume` / `setMusicVolume` clamp to `[0, 1]` and update the right bus.
-- Integration testing is manual — verify in-browser that sounds fire on the right events and music loops cleanly.
+`landing.test.ts`: silent on spawn, while standing, and after a one-tick gap; true once after a real fall, on the floor and on a platform.
 
-## 9. Rollout Order
+Existing files
+- `health-damage.test.ts`: cases for the three new fields, including i-frames and killing hits. Two existing `toEqual` checks on the whole result need the new fields, or `toMatchObject`.
+- `pickups.test.ts` and `physics.test.ts`: cases for the new return values.
+- `player-input.test.ts`: add `airMs` to its `PlayerState` literal.
 
-1. Add `public/audio/` with placeholder files (silent 100ms clips are fine to start).
-2. Write `src/audio.ts` + unit tests.
-3. Thread `audio` through `GameContext`, wire `loadAudio` into `main.ts`.
-4. Add `playSfx` calls to the four gameplay systems in §6.
-5. Replace placeholders with real assets (freesound.org for SFX, opengameart.org for music — check CC license).
-6. Tune per-bus default volumes based on feel.
+## Browser checklist
 
-## Open Questions
+Launch Chromium with `--autoplay-policy=document-user-activation-required`. Playwright's `page.evaluate` counts as a user gesture and unlocks audio, so for the unlock checks inject code with `addInitScript` and read results from the console. To measure the output, wrap `AudioContext` in an init script and attach an `AnalyserNode` to the compressor. Read exactly `fftSize` samples; a shorter read returns the oldest ones.
 
-- Do we want a mute toggle in the UI? Easy to add later (just `setSfxVolume(0)` / `setMusicVolume(0)` and persist to `localStorage`).
-- Should music change per level or stay constant? Current plan assumes one track; `MusicName` union grows naturally when we add levels.
+**Files** (`OfflineAudioContext`, at 44.1 and 48 kHz)
+1. Every file decodes, is not silent, and peaks below 1.
+2. Music lasts 30 s. Render 31 s looped: the largest step within 50 samples of the seam is no bigger than elsewhere, with under 5 ms of quiet.
+3. The boss fight mix in "Clipping", through the compressor, stays below 1.
+
+**In the game**
+4. Before any gesture the context is suspended and the game plays normally. One key press starts the music. On touch, lifting the finger starts it.
+5. Each event in the tables plays its sound once. Record `AudioBufferSourceNode.start` calls and compare them with the game events.
+6. Holding Space for 3 s plays at most 13 `shoot` sounds a second, and the output stays below 1.
+7. Standing still for 10 s, on the floor and on a platform, plays no `land`.
+8. Win and lose: level music stops and the jingle plays once. Restart during the jingle: only level music remains. Five restarts leave one looping source.
+9. Mute with M and with the button: output falls to 0. Check during play, on the overlay, after a reload, and with another finger on the joystick. Space still fires afterwards and does not toggle mute.
+10. Hidden tab: the context suspends. Visible again: the music continues.
+11. Block `/audio/*`; delay it by 10 s; remove `AudioContext`; make `localStorage` throw. Each time the game starts as fast as usual and can be played, with no uncaught errors.
+12. The button does not cover the score, RESTART or the touch controls at 320x568 and 568x320.
+
+Automation cannot check how it sounds, or behaviour on iOS and Safari. Those need a person with a real device. On iPhones the silent switch may mute the game.

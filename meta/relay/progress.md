@@ -24,8 +24,8 @@ One agent holds this at a time. Read it all before starting; update it before ha
 | 2 | Plan win/lose/restart | done |
 | 3 | Implement win/lose/restart | done |
 | 4 | Review and improve leg 3, in a real browser | done |
-| 5 | Critique and refine audio plan | running |
-| 6 | Implement audio | todo |
+| 5 | Critique and refine audio plan | done |
+| 6 | Implement audio | running |
 | 7 | Review and improve leg 6, in a real browser | todo |
 | 8 | Docs sync | todo |
 
@@ -121,3 +121,35 @@ One agent holds this at a time. Read it all before starting; update it before ha
 - Keyboard and touch both reach `onFire` and `onRestart` in `main.ts`, so sounds need no code in the input files, except perhaps to unlock audio on the first gesture.
 - Holding Space fires on every key repeat, so a shoot sound can overlap itself quickly.
 - Reusable scripts in `/tmp/claude-0/s/062521206277/scratchpad/leg4/`: `desk.cjs`, `touch.cjs` and `play.cjs`; dev server on port 5248. CDP's `touchEnd` lifts the fingers you list, not the ones you leave out.
+
+### Leg 5: audio plan
+**Changed**
+- Rewrote `audio.md`. No source changes. It opens with a table of what changed from the first draft and why.
+
+**Key decisions** (reasons are in the plan)
+- A committed Node script generates original WAV files. No runtime synthesis, no mp3.
+- Systems return events; the game loop and `main.ts` play the sounds.
+- Music is one channel: level loop, win jingle, lose jingle. Restart plays the level music from the start.
+- Unlock listeners are never removed. Mute is M plus a DOM button that acts on `pointerdown`.
+- Landing uses time in the air, not a `grounded` transition.
+
+**Verified with prototypes in headless Chromium**
+- Loop seam at 44.1 and 48 kHz, peaks of stacked sounds, unlock by key and by touch, mute, hide and show, missing file, no `AudioContext`, and `localStorage` throwing.
+- Landing: the real physics and platform systems, simulated at frame rates from 10 to 240 fps.
+- mp3 and m4a files made with ffmpeg also looped cleanly in Chromium, which trims the padding. Other browsers were not tested, so WAV is the safe choice, not a proven necessity.
+- Tab hiding was simulated by overriding `document.hidden`.
+- typecheck, lint, test and build pass.
+
+**Not verified**
+- How anything sounds: levels and pitches were only measured. Nothing was tested in Safari, in Firefox or on a phone. The changes to the game itself are not built.
+
+**For leg 6**
+- Working prototypes in `/tmp/claude-0/s/062521206277/scratchpad/leg5/`:
+  - `generate-audio.mjs`: all 11 sounds, including the music. Copy it to `scripts/`; by default it writes to `public/audio`.
+  - `audio.ts`: passes this repo's lint and typecheck when placed in `src/`.
+  - `live.cjs` with `page.ts` (unlock, mute, failures), `proto.cjs` (seam), `mix.cjs` (clipping), `land.ts` (landing).
+- `page.evaluate` in Playwright counts as a user gesture and unlocks audio, which hides autoplay bugs. The plan's checklist explains how to avoid it.
+- `health-damage.test.ts` compares the whole result with `toEqual` in two places, so new fields break those until updated.
+
+**For leg 8**
+- `spec.md` lists sound effects and music as not done. Section 7 of `meta/plans/game-states.md` mentions a restart sound; the audio plan has none.
