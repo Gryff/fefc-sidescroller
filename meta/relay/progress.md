@@ -25,8 +25,8 @@ One agent holds this at a time. Read it all before starting; update it before ha
 | 3 | Implement win/lose/restart | done |
 | 4 | Review and improve leg 3, in a real browser | done |
 | 5 | Critique and refine audio plan | done |
-| 6 | Implement audio | running |
-| 7 | Review and improve leg 6, in a real browser | todo |
+| 6 | Implement audio | done |
+| 7 | Review and improve leg 6, in a real browser | running |
 | 8 | Docs sync | todo |
 
 ## Open issues
@@ -153,3 +153,36 @@ One agent holds this at a time. Read it all before starting; update it before ha
 
 **For leg 8**
 - `spec.md` lists sound effects and music as not done. Section 7 of `meta/plans/game-states.md` mentions a restart sound; the audio plan has none.
+
+### Leg 6: audio implementation
+**Changed**
+- As listed in `audio.md`. New: `scripts/generate-audio.mjs`, 11 WAV files in `public/audio/` (1.6 MB), `src/audio.ts`, `src/input/audio-controls.ts`, `src/systems/landing.ts`, and a test file for each of the three modules.
+- No system imports audio. `game-loop.ts` and `main.ts` play every sound.
+
+**Deviations** (also in the plan)
+- The generator reseeds its noise for each sound, so removing one sound leaves the other files unchanged.
+- Audio is suspended at startup if the page is already hidden.
+- The sound button ignores the right and middle mouse buttons.
+
+**Verified**
+- typecheck, lint, test (204) and build pass; the only lint warning is the existing one in `projectile.ts`.
+- Two generator runs gave byte-identical files.
+- Final files in Chromium: seam step 0.007 at most, 0.2 ms of quiet; boss fight mix peaks at 0.84.
+- Smoke test, headless Chromium, dev server, no console errors. The only warning is Chrome's own "AudioContext was not allowed to start".
+  - Before any gesture: context suspended, frames drawn. A key press starts the music; on touch, lifting the finger does.
+  - Recorded `start()` calls match the events for all 8 effects, win, lose and restart. Holding Space for 3 s played 32 shots.
+  - M and the button mute to zero output, including with a finger on the joystick. Muting survives a reload. Space after using the button still fires.
+- Button viewed at 1280x720 and 320x568, and on the lose overlay at both of those and 568x320. It covers nothing.
+
+**Not verified**
+- How anything sounds, Safari, Firefox and real phones.
+- In the real game: checklist items 10 (hidden tab) and 11 (blocked or slow files, no `AudioContext`, `localStorage` throwing), five restarts, and `land` over 10 s on a platform. Unit tests cover parts of these with fakes.
+
+**For leg 7**
+- `/tmp/claude-0/s/062521206277/scratchpad/leg6/smoke.cjs` records every sound by file name; it expects a dev server on port 5250. `seam.cjs` and `mix.cjs` there check the files.
+- Probe hardest: the wiring in `game-loop.ts` and `main.ts`, which has no unit tests; a failed restart (music should stay off); hiding and showing the tab quickly.
+- Shots travel about 2 s before leaving the screen, so a late `enemy-hit` in a script can be real.
+- The music is quiet next to the effects by measurement. Someone should listen and adjust the volumes in `src/audio.ts`.
+
+**For leg 8**
+- `spec.md` still lists sound as not done. The M key is not mentioned anywhere the player can see.

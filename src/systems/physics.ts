@@ -2,8 +2,9 @@ import { PHYSICS, PLAYER, WORLD } from "../config";
 import { entitiesWith } from "../ecs/query";
 import { flying, grounded, input, position, velocity } from "../ecs/stores";
 
-export function updatePhysics(dt: number): void {
+export function updatePhysics(dt: number): { playerJumped: boolean } {
   // Jump impulse (player-specific, reads grounded from previous frame)
+  let playerJumped = false;
   const [playerEntityId] = entitiesWith("playerTag", "velocity", "input");
   if (
     playerEntityId !== undefined &&
@@ -12,6 +13,7 @@ export function updatePhysics(dt: number): void {
   ) {
     velocity[playerEntityId].y = PLAYER.jumpStrength;
     delete grounded[playerEntityId];
+    playerJumped = true;
   }
 
   // Gravity + integrate for every entity with position + velocity.
@@ -22,6 +24,8 @@ export function updatePhysics(dt: number): void {
     position[id].x += velocity[id].x * dt;
     position[id].y += velocity[id].y * dt;
   }
+
+  return { playerJumped };
 }
 
 // Runs after platform-collision so world ground can re-assert grounded for

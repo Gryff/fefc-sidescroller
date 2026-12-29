@@ -66,6 +66,21 @@ describe("updatePhysics", () => {
     expect(grounded[id]).toBeUndefined();
   });
 
+  it("reports a jump only on the tick the impulse is applied", () => {
+    const id = createEntity();
+    playerTag[id] = true;
+    position[id] = { x: 0, y: 0 };
+    velocity[id] = { x: 0, y: 0 };
+    input[id] = { left: false, right: false, up: false };
+    grounded[id] = true;
+
+    expect(updatePhysics(1).playerJumped).toBe(false);
+    input[id].up = true;
+    expect(updatePhysics(1).playerJumped).toBe(true);
+    // Still held, but now in the air.
+    expect(updatePhysics(1).playerJumped).toBe(false);
+  });
+
   it("does not apply jump impulse to non-player velocity-bearing entities", () => {
     const id = createEntity();
     position[id] = { x: 0, y: 0 };

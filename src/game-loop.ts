@@ -6,6 +6,7 @@ import { updateBossAnimation } from "./systems/boss-animation";
 import { updateCollision } from "./systems/collision";
 import { updateEnemyAI } from "./systems/enemy-ai";
 import { updatePlayerInput } from "./systems/player-input";
+import { updateLanding } from "./systems/landing";
 import { updatePlatformCollision } from "./systems/platform-collision";
 import { updatePlayerAnimation } from "./systems/player-animation";
 import { resolveWorldGround, updatePhysics } from "./systems/physics";
@@ -26,7 +27,7 @@ function update(
   gameCtx: GameContext,
   state: GameState,
 ): void {
-  const { canvas, isTouchDevice } = gameCtx;
+  const { canvas, isTouchDevice, audio } = gameCtx;
   const dt = delta / TARGET_FRAME_MS;
 
   // Input
@@ -38,9 +39,10 @@ function update(
   // Movement & physics. These keep running after the game ends, so a player
   // killed in mid-air still falls.
   updateEnemyAI();
-  updatePhysics(dt);
+  if (updatePhysics(dt).playerJumped) audio.playSfx("jump");
   updatePlatformCollision();
   resolveWorldGround();
+  if (updateLanding(state.player, delta)) audio.playSfx("land");
   updateProjectiles(state.camera.x, canvas.width);
 
   // Always counts down, or a player who wins during i-frames could stay hidden
@@ -52,9 +54,20 @@ function update(
   if (state.phase === "playing") {
     updateCollision();
     const damageResult = updateHealthDamage();
-    state.score += updatePickups().scoreDelta;
+    if (damageResult.enemyHit) audio.playSfx("enemyHit");
+    if (damageResult.bossHit) audio.playSfx("bossHit");
+    if (damageResult.playerHit) audio.playSfx("playerHurt");
+
+    const pickupResult = updatePickups();
+    state.score += pickupResult.scoreDelta;
+    if (pickupResult.coinCollected) audio.playSfx("coin");
+    if (pickupResult.healthCollected) audio.playSfx("health");
+
     const outcome = resolveOutcome(damageResult);
-    if (outcome) endGame(state, outcome);
+    if (outcome) {
+      endGame(state, outcome);
+      audio.playMusic(outcome);
+    }
   }
 
   // Animation. A lost game keeps the death animation set by endGame.

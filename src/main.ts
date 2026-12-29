@@ -1,6 +1,8 @@
 import { loadAssets } from "./assets";
+import { createAudio } from "./audio";
 import { startGameLoop } from "./game-loop";
 import { createGameState, restartGame } from "./game-state";
+import { setupAudioControls } from "./input/audio-controls";
 import { setupKeyboardInput } from "./input/keyboard";
 import { detectTouchDevice, setupTouchInput } from "./input/touch";
 import { loadLevel, spawnLevel } from "./level/level-loader";
@@ -19,21 +21,36 @@ const isTouchDevice = detectTouchDevice();
 
 const state = createGameState();
 
+// Sounds load in the background, so a slow download does not delay the game.
+const audio = createAudio();
+audio.playMusic("level");
+setupAudioControls(
+  audio,
+  document.getElementById("soundButton") as HTMLButtonElement,
+);
+
 const gameCtx: GameContext = {
   canvas,
   ctx,
   projectileSpriteTemplate,
   isTouchDevice,
+  audio,
 };
 
 // Input
-const onFire = () =>
+const onFire = () => {
   spawnProjectile(projectileSpriteTemplate, state.player.facingRight);
-const onRestart = () => void restartGame(state, () => spawnLevel(level));
+  audio.playSfx("shoot");
+};
+const onRestart = async () => {
+  await restartGame(state, () => spawnLevel(level));
+  // Not "playing" if the respawn failed.
+  if (state.phase === "playing") audio.playMusic("level");
+};
 
-setupKeyboardInput(state, onFire, onRestart);
+setupKeyboardInput(state, onFire, () => void onRestart());
 if (isTouchDevice) {
-  setupTouchInput(canvas, state, onFire, onRestart);
+  setupTouchInput(canvas, state, onFire, () => void onRestart());
 }
 
 // Load assets and start

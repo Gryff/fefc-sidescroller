@@ -330,20 +330,60 @@ describe("updateHealthDamage", () => {
     });
   });
 
-  describe("bossDied", () => {
-    function hitEnemy(current: number, isBoss: boolean): void {
-      const enemyId = createEntity();
-      enemyTag[enemyId] = true;
-      if (isBoss) bossTag[enemyId] = true;
-      health[enemyId] = { current, max: 10 };
-      const projId = createEntity();
-      projectile[projId] = { active: true };
-      collisionEvents[projId] = { collidingWith: [enemyId] };
-    }
+  function hitEnemy(current: number, isBoss: boolean): void {
+    const enemyId = createEntity();
+    enemyTag[enemyId] = true;
+    if (isBoss) bossTag[enemyId] = true;
+    health[enemyId] = { current, max: 10 };
+    const projId = createEntity();
+    projectile[projId] = { active: true };
+    collisionEvents[projId] = { collidingWith: [enemyId] };
+  }
 
+  describe("hit events", () => {
+    function touchPlayer(current: number): number {
+      const playerId = createEntity();
+      playerTag[playerId] = true;
+      health[playerId] = { current, max: 5 };
+      const dealerId = createEntity();
+      damage[dealerId] = { amount: 1 };
+      collisionEvents[dealerId] = { collidingWith: [playerId] };
+      return playerId;
+    }
+    const none = { enemyHit: false, bossHit: false, playerHit: false };
+
+    it.each([2, 1])("reports a walker hit at %i health", (current) => {
+      hitEnemy(current, false);
+      expect(updateHealthDamage()).toMatchObject({ ...none, enemyHit: true });
+    });
+
+    it.each([2, 1])("reports a boss hit at %i health", (current) => {
+      hitEnemy(current, true);
+      expect(updateHealthDamage()).toMatchObject({ ...none, bossHit: true });
+    });
+
+    it.each([2, 1])("reports a player hit at %i health", (current) => {
+      touchPlayer(current);
+      expect(updateHealthDamage()).toMatchObject({ ...none, playerHit: true });
+    });
+
+    it("reports no player hit during i-frames", () => {
+      invulnerable[touchPlayer(3)] = { remaining: 500 };
+      expect(updateHealthDamage()).toMatchObject(none);
+    });
+
+    it("reports nothing without a collision", () => {
+      expect(updateHealthDamage()).toMatchObject(none);
+    });
+  });
+
+  describe("bossDied", () => {
     it("is true on the killing hit", () => {
       hitEnemy(1, true);
-      expect(updateHealthDamage()).toEqual({ playerDied: false, bossDied: true });
+      expect(updateHealthDamage()).toMatchObject({
+        playerDied: false,
+        bossDied: true,
+      });
     });
 
     it("is false for a non-fatal hit", () => {
@@ -369,7 +409,10 @@ describe("updateHealthDamage", () => {
       damage[dealerId] = { amount: 1 };
       collisionEvents[dealerId] = { collidingWith: [playerId] };
 
-      expect(updateHealthDamage()).toEqual({ playerDied: true, bossDied: true });
+      expect(updateHealthDamage()).toMatchObject({
+        playerDied: true,
+        bossDied: true,
+      });
     });
   });
 });

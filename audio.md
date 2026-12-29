@@ -1,6 +1,6 @@
 # Audio Plan
 
-Sound effects and looping music, using Web Audio and no dependencies. Not implemented yet.
+Sound effects and looping music, using Web Audio and no dependencies. Implemented; see "Deviations" for what differs from the approved plan.
 
 ## What changed from the first draft and why
 
@@ -20,6 +20,13 @@ Sound effects and looping music, using Web Audio and no dependencies. Not implem
 | No win, lose, coin, health or jump sounds | Added | Those events now exist, or were missed. |
 
 Out of scope: positional audio, music per level, volume sliders, a pause menu.
+
+## Deviations
+Small additions made during implementation. The text below includes them.
+
+- **Noise is reseeded for each sound.** With one shared sequence, deleting a sound from the script would have changed the noise in other files.
+- **Audio is suspended at startup if the page is already hidden.** Otherwise a browser that allows autoplay could start the music in a background tab.
+- **The button ignores the right and middle mouse buttons.**
 
 ## Sounds
 
@@ -54,12 +61,12 @@ Music is one channel: starting a track fades out the previous one over 150 ms.
 Synthesis at runtime was rejected. It would save about 1.5 MB of downloads, but it adds synthesis code to the game, runs on the player's main thread, and would need a second code path for real recordings.
 
 - **To swap in a recording:** put the file in `public/audio/`, then change its `url` and `volume` in `src/audio.ts`. Any format the browser decodes will work. Delete its entry from the script, or the next run writes the old file again.
-- **Same output every run:** noise comes from a seeded generator, not `Math.random`.
+- **Same output every run:** noise comes from a seeded generator, not `Math.random`. The seed is reset for each sound, so removing one does not change the others.
 - **Levels:** every file is normalised to a peak of 0.9. The script throws if a file is near silent, peaks above 0.95, or does not start and end near zero.
 
 **Music:** original, 16 bars of 4/4 at 128 BPM, exactly 30 s. It has a melody, a bass line, an arpeggio and light drums. The chords are Am F C G, Am F G Am, Dm Am F C, Dm F G E; the last chord leads back to the first.
 
-**Loop seam:** every note must start at zero, and end at zero no later than the last sample. This matters because the browser resamples the file to the device rate, which distorts the first and last samples. A continuous tone that loops perfectly in the file clicked after resampling: the jump at the seam was 0.24, against a normal step of 0.014. With notes that start and end at zero, the prototype track had a seam step of 0.006 (its largest normal step was 0.13) and 1.2 ms of quiet.
+**Loop seam:** every note must start at zero, and end at zero no later than the last sample. This matters because the browser resamples the file to the device rate, which distorts the first and last samples. A continuous tone that loops perfectly in the file clicked after resampling: the jump at the seam was 0.24, against a normal step of 0.014. With notes that start and end at zero, the track has a seam step of 0.007 (its largest normal step is 0.14) and 0.2 ms of quiet.
 
 ### `src/audio.ts`
 ```ts
@@ -90,9 +97,9 @@ Signal path: source → volume gain → master gain (0 when muted) → `Dynamics
 `setupAudioControls(audio, button)` registers everything once:
 
 - `keydown`, `touchend` and `click` on `window`, in the capture phase: `audio.resume()`. Never removed.
-- `visibilitychange`: `suspend()` when hidden, `resume()` when visible. If the browser refuses, the next gesture resumes.
+- `visibilitychange`: `suspend()` when hidden, `resume()` when visible. Also `suspend()` at startup if the page is already hidden. If the browser refuses, the next gesture resumes.
 - M toggles mute in every phase. Use `event.key`, since M is a mnemonic and moves with the keyboard layout. Ignore repeats and presses with Ctrl, Cmd or Alt.
-- The button toggles on `pointerdown`, with `preventDefault()`. A `click` handler fails while another finger holds the joystick: Chromium sends no `click` for a second finger. `preventDefault()` also keeps focus off the button, so Space and Enter cannot press it.
+- The button toggles on `pointerdown` (main button only), with `preventDefault()`. A `click` handler fails while another finger holds the joystick: Chromium sends no `click` for a second finger. `preventDefault()` also keeps focus off the button, so Space and Enter cannot press it.
 - The label is `Sound on` or `Sound off`, set at startup and after each toggle.
 
 The button is a DOM element, not drawn on the canvas. That needs no hit testing, works for mouse and touch, and stays available over the win and lose overlay.
@@ -112,8 +119,8 @@ Measured in Chromium with `OfflineAudioContext`, using the volumes above:
 | Mix | Peak without compressor | Peak with |
 |---|---|---|
 | Music alone | 0.27 | 0.37 |
-| Boss fight with Space held | 0.99 | 0.86 |
-| Every effect and the win jingle at the same instant | 1.41 | 0.97 |
+| Boss fight with Space held | 0.97 | 0.84 |
+| Every effect and the win jingle at the same instant | 1.46 | 0.98 |
 
 The compressor raises quiet passages slightly, which is why music alone peaks higher with it. Volumes were balanced by measurement, not by ear.
 
@@ -148,7 +155,7 @@ Stub `AudioContext`, `fetch` and `localStorage` with `vi.stubGlobal`.
 - A rejected `resume()` causes no unhandled rejection, and a later call tries again.
 - Mute: starts from the saved value, sets the master gain, saves; works when `localStorage` throws.
 
-`audio-controls.test.ts`: with fake targets, M toggles once and ignores repeats and Ctrl/Cmd/Alt; a second gesture still resumes after a failed first one; hiding suspends and showing resumes.
+`audio-controls.test.ts`: with fake targets, M toggles once and ignores repeats and Ctrl/Cmd/Alt; a second gesture still resumes after a failed first one; hiding suspends and showing resumes; starting hidden suspends; the button ignores a right click.
 
 `landing.test.ts`: silent on spawn, while standing, and after a one-tick gap; true once after a real fall, on the floor and on a platform.
 

@@ -17,9 +17,14 @@ import {
 export function updateHealthDamage(): {
   playerDied: boolean;
   bossDied: boolean;
+  enemyHit: boolean; // a walker, killed or not
+  bossHit: boolean;
+  playerHit: boolean;
 } {
   // Projectile → enemy damage
   let bossDied = false;
+  let enemyHit = false;
+  let bossHit = false;
   const projectiles = entitiesWith("projectile", "collisionEvents");
   for (const projId of projectiles) {
     if (!projectile[projId].active) continue;
@@ -28,11 +33,15 @@ export function updateHealthDamage(): {
     for (const otherId of events.collidingWith) {
       if (!(otherId in enemyTag)) continue;
 
+      // Read the tag first: destroyEntity clears it.
+      const isBoss = otherId in bossTag;
+      if (isBoss) bossHit = true;
+      else enemyHit = true;
+
       if (otherId in health) {
         health[otherId].current -= 1;
         if (health[otherId].current <= 0) {
-          // Read the tag first: destroyEntity clears it.
-          if (otherId in bossTag) bossDied = true;
+          if (isBoss) bossDied = true;
           destroyEntity(otherId);
         }
       }
@@ -46,6 +55,7 @@ export function updateHealthDamage(): {
 
   // Contact → player damage (driven by `damage` component)
   let playerDied = false;
+  let playerHit = false;
   const dealers = entitiesWith("damage", "collisionEvents");
   for (const dealerId of dealers) {
     const events = collisionEvents[dealerId];
@@ -56,6 +66,7 @@ export function updateHealthDamage(): {
       if (otherId in invulnerable) continue;
 
       health[otherId].current -= damage[dealerId].amount;
+      playerHit = true;
       if (health[otherId].current <= 0) {
         playerDied = true;
       } else {
@@ -65,5 +76,5 @@ export function updateHealthDamage(): {
     }
   }
 
-  return { playerDied, bossDied };
+  return { playerDied, bossDied, enemyHit, bossHit, playerHit };
 }

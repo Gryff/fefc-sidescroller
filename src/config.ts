@@ -26,6 +26,11 @@ export const PHYSICS = {
   groundOffset: 200,
 } as const;
 
+// A shorter time in the air makes no landing sound.
+export const LANDING = {
+  minAirMs: 100,
+} as const;
+
 export const BOSS = {
   animInterval: 500,
 } as const;

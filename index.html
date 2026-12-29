@@ -50,6 +50,21 @@
                 /* background-color: #87ceeb; */
             }
 
+            #soundButton {
+                position: fixed;
+                top: 32px;
+                right: 16px;
+                min-height: 44px;
+                padding: 0 12px;
+                border: 2px solid #ffffff;
+                border-radius: 8px;
+                background: rgba(0, 0, 0, 0.55);
+                color: #ffffff;
+                font: bold 14px sans-serif;
+                cursor: pointer;
+                touch-action: manipulation;
+            }
+
             .controls {
                 margin-top: 15px;
                 text-align: center;
@@ -71,6 +86,8 @@
             </div> -->
             <canvas id="gameCanvas"></canvas>
         </div>
+        <!-- Not focusable, so Space and Enter reach the game. M does the same. -->
+        <button id="soundButton" type="button" tabindex="-1">Sound on</button>
         <script type="module" src="/src/main.ts"></script>
     </body>
 </html>

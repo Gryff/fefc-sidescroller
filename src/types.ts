@@ -1,3 +1,4 @@
+import type { GameAudio } from "./audio";
 import type { Sprite } from "./components/components";
 
 export interface PlayerState {
@@ -5,6 +6,8 @@ export interface PlayerState {
   isMoving: boolean;
   isAttacking: boolean;
   attackTimer: number;
+  // Time since the player last stood on something, for the landing sound.
+  airMs: number;
 }
 
 export interface BossAnimState {
@@ -33,6 +36,7 @@ export interface GameContext {
   ctx: CanvasRenderingContext2D;
   projectileSpriteTemplate: Sprite[number];
   isTouchDevice: boolean;
+  audio: GameAudio;
 }
 
 export type GameOutcome = "won" | "lost";
