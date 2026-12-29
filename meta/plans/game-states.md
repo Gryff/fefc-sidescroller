@@ -66,7 +66,7 @@ If spawning fails, log the error and go back to the previous outcome so the play
 
 ### 4. Avoiding accidental restarts
 - **Keyboard: Enter or NumpadEnter only, ignoring `event.repeat`.** Neither key does anything during play. Space is fire, so it never restarts. `R` was rejected: it sits beside WASD and clashes with Ctrl/Cmd+R.
-- **Touch: only a new touch inside the RESTART button.** Check `event.changedTouches`, not `event.touches`, so a finger already on the screen cannot trigger it.
+- **Touch: only a new touch inside the RESTART button.** Check `event.changedTouches`, not `event.touches`, so a finger already on the screen cannot trigger it. The joystick and fire button do the same during play.
 - **No timed lockout.** The separate key and button position cover it on normal screens. Add one only if browser testing shows a problem.
 - **Fire and movement do nothing outside `playing`.** Gate the handlers, not `spawnProjectile`, because they also set `isAttacking`. Leave `keyup`, `touchend` and `touchcancel` ungated so releases always register.
 
@@ -80,8 +80,9 @@ A pure `overlayLayout(width, height)` returns text positions, font sizes and the
 - Hint: `Press Enter to restart`. On touch devices: `Tap RESTART or press Enter`, plus the button, because touch laptops also have keyboards.
 - Title size `min(48, width * 0.12)`. At 320 px wide, `GAME OVER` measures 232 px and the longer hint (18 px font) 234 px.
 - Button 200 x 56, centred horizontally, top edge at `height / 2`, with the text above it. This clears the joystick and fire areas at 320x568 and 568x320. Overlap needs a canvas that is both narrow and short (under 456 x 368 for fire, 520 x 432 for the joystick); accepted.
-- **Convert touch coordinates.** The canvas content starts 23 px below the viewport top (20 px margin, 3 px border; measured), so `clientY` is not canvas y. Use `clientX - rect.left - canvas.clientLeft` and the same for y with `rect.top` and `clientTop`. The existing joystick and fire hit areas ignore this offset; leave them and see the baton's open issues.
+- **Convert touch coordinates.** The canvas content starts 23 px below the viewport top (20 px margin, 3 px border; measured), so `clientY` is not canvas y. Use `clientX - rect.left - canvas.clientLeft` and the same for y with `rect.top` and `clientTop`. One helper, `toCanvasPoint`, does this for the button, joystick and fire areas.
 - **`WORLD.groundY` stays as it is**: set once from the window height at page load. After a resize, restart rebuilds the level at the original ground height, the same as today's behaviour during play. The overlay is unaffected. Repositioning is a separate item in `spec.md`.
+- **`#app` clips its overflow** (`index.html`). Otherwise, after a rotation to portrait, the old wide canvas makes mobile browsers report an inflated `innerWidth`, and the new canvas and overlay run off the screen.
 - A resize clears the canvas. During `restarting` that means a blank canvas for a few milliseconds; accepted.
 
 ### 7. Audio hooks
@@ -153,7 +154,9 @@ if (state.phase !== "lost") updatePlayerAnimation(state.player, delta);
 
 `keyboard.test.ts`: `isRestartKey` accepts Enter and NumpadEnter; rejects repeats, Space and KeyR.
 
-The gating in `game-loop.ts` and the event wiring are covered by the browser checks only.
+`touch.test.ts`: hit areas match the drawing, resting fingers are ignored, releasing the joystick stops the player, and nothing but the button works after the end.
+
+The gating in `game-loop.ts` and the keyboard event wiring are covered by the browser checks only.
 
 ## Browser checklist
 Playwright 1.63 is installed globally with Chromium. In dev mode, a page script can `import("/src/ecs/stores.ts")` to get the live stores, for example to set boss or player health to 1.

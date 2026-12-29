@@ -1,0 +1,141 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { FIRE_BUTTON, JOYSTICK } from "../config";
+import { createEntity, input, playerTag, resetStores } from "../ecs/stores";
+import { createGameState } from "../game-state";
+import { applyJoystickInput, setupTouchInput } from "../input/touch";
+import { overlayLayout } from "../rendering/overlay";
+import type { GameState } from "../types";
+
+const WIDTH = 320;
+const HEIGHT = 568;
+// Where the canvas content starts in the viewport.
+const LEFT = 5;
+const TOP = 23;
+const BORDER = 3;
+
+const FIRE = {
+  x: WIDTH - FIRE_BUTTON.margin - FIRE_BUTTON.size / 2,
+  top: HEIGHT - FIRE_BUTTON.margin - FIRE_BUTTON.size,
+  bottom: HEIGHT - FIRE_BUTTON.margin,
+};
+const STICK = {
+  x: JOYSTICK.margin + JOYSTICK.size / 2,
+  y: HEIGHT - JOYSTICK.margin - JOYSTICK.size / 2,
+};
+
+type Finger = { identifier: number; clientX: number; clientY: number };
+
+// A finger at a position given in canvas pixels.
+function finger(identifier: number, x: number, y: number): Finger {
+  return { identifier, clientX: x + LEFT, clientY: y + TOP };
+}
+
+let state: GameState;
+let send: (type: string, changed: Finger[], all?: Finger[]) => void;
+const onFire = vi.fn();
+const onRestart = vi.fn();
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  resetStores();
+  state = createGameState();
+
+  const handlers: Record<string, (event: unknown) => void> = {};
+  const canvas = {
+    width: WIDTH,
+    height: HEIGHT,
+    clientLeft: BORDER,
+    clientTop: BORDER,
+    getBoundingClientRect: () => ({ left: LEFT - BORDER, top: TOP - BORDER }),
+    addEventListener: (type: string, handler: (event: unknown) => void) => {
+      handlers[type] = handler;
+    },
+  };
+  setupTouchInput(
+    canvas as unknown as HTMLCanvasElement,
+    state,
+    onFire,
+    onRestart,
+  );
+  send = (type, changed, all = changed) =>
+    handlers[type]({
+      changedTouches: changed,
+      touches: all,
+      preventDefault: () => {},
+    });
+});
+
+describe("touch input", () => {
+  it.each([
+    ["just above", FIRE.top - 1, 0],
+    ["top edge", FIRE.top + 1, 1],
+    ["bottom edge", FIRE.bottom - 1, 1],
+    ["just below", FIRE.bottom + 1, 0],
+  ])("fires only where the button is drawn: %s", (_name, y, shots) => {
+    send("touchstart", [finger(0, FIRE.x, y)]);
+
+    expect(onFire).toHaveBeenCalledTimes(shots);
+  });
+
+  it("measures joystick movement from its drawn centre", () => {
+    const threshold = JOYSTICK.size * JOYSTICK.deadzone;
+    send("touchstart", [finger(0, STICK.x, STICK.y)]);
+
+    send("touchmove", [finger(0, STICK.x, STICK.y - threshold + 1)]);
+    expect(state.joystick.dir.up).toBe(false);
+
+    send("touchmove", [finger(0, STICK.x, STICK.y - threshold - 1)]);
+    expect(state.joystick.dir.up).toBe(true);
+  });
+
+  it("stops the player when the joystick is released", () => {
+    const player = createEntity();
+    playerTag[player] = true;
+    input[player] = { left: false, right: false, up: false };
+    send("touchstart", [finger(0, STICK.x, STICK.y)]);
+    const moved = finger(0, STICK.x + JOYSTICK.size / 2, STICK.y);
+    send("touchmove", [moved]);
+    applyJoystickInput(state.joystick, true);
+    expect(input[player].right).toBe(true);
+
+    send("touchend", [moved], []);
+
+    expect(input[player].right).toBe(false);
+  });
+
+  it("does not fire for a finger that was already resting on the button", () => {
+    const resting = finger(0, FIRE.x, FIRE.top + 10);
+    const stick = finger(1, STICK.x, STICK.y);
+
+    send("touchstart", [stick], [resting, stick]);
+
+    expect(onFire).not.toHaveBeenCalled();
+    expect(state.joystick.touchId).toBe(1);
+  });
+
+  it("restarts only on a new touch inside the button", () => {
+    state.phase = "lost";
+    const { button } = overlayLayout(WIDTH, HEIGHT);
+    const x = button.x + button.width / 2;
+    const inside = finger(0, x, button.y + button.height - 1);
+    const outside = finger(1, x, button.y - 1);
+
+    send("touchstart", [outside], [inside, outside]);
+    expect(onRestart).not.toHaveBeenCalled();
+
+    send("touchstart", [inside]);
+    expect(onRestart).toHaveBeenCalledTimes(1);
+  });
+
+  it("controls do nothing after the end", () => {
+    state.phase = "won";
+
+    send("touchstart", [
+      finger(0, FIRE.x, FIRE.top + 10),
+      finger(1, STICK.x, STICK.y),
+    ]);
+
+    expect(onFire).not.toHaveBeenCalled();
+    expect(state.joystick.active).toBe(false);
+  });
+});

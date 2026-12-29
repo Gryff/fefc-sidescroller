@@ -23,17 +23,16 @@ One agent holds this at a time. Read it all before starting; update it before ha
 | 1 | Boss animation fix | done |
 | 2 | Plan win/lose/restart | done |
 | 3 | Implement win/lose/restart | done |
-| 4 | Review and improve leg 3, in a real browser | running |
-| 5 | Critique and refine audio plan | todo |
+| 4 | Review and improve leg 3, in a real browser | done |
+| 5 | Critique and refine audio plan | running |
 | 6 | Implement audio | todo |
 | 7 | Review and improve leg 6, in a real browser | todo |
 | 8 | Docs sync | todo |
 
 ## Open issues
-- Touch hit areas for the joystick and fire button are 23 px off vertically: `touch.ts` treats `clientY` as canvas y, but the canvas has a 20 px top margin and 3 px border. The bottom 23 px or more of the canvas is also off-screen. (Leg 2, measured in Chromium.)
 - `WORLD.groundY` is fixed at page load, so the level sits at the wrong height after a resize or rotation. Already listed in `spec.md`; restart does not change it.
 - A health pickup collected on the tick the player dies would refill the bar behind "GAME OVER". Not reachable in level 1: its only health pickup is out of reach of anything harmful.
-- `touchstart` loops over `event.touches`, so a finger already resting on FIRE or the joystick is picked up when any new finger lands. After a restart, a finger still on FIRE could shoot when the joystick is touched. Existing behaviour, found by reading the code in leg 3; `changedTouches` would avoid it.
+- `createCanvas` sets `imageSmoothingEnabled = false` before the first `resizeCanvas()`, and setting the canvas size resets it, so sprites are drawn smoothed. (Leg 4, found by reading the code.)
 
 ## Leg log
 
@@ -97,3 +96,28 @@ One agent holds this at a time. Read it all before starting; update it before ha
 - `game-loop.ts` gating and the event handlers have no unit tests, so probe those hardest.
 - Starting point for a browser script: `/tmp/claude-0/s/062521206277/scratchpad/smoke.cjs` (expects a dev server on port 5247).
 - Audio hooks: `endGame` call in `game-loop.ts`, `onRestart` in `main.ts`. `onRestart` is only called when the game is over.
+
+### Leg 4: review of win/lose/restart
+**Result:** no defects found in leg 3's phase, overlay or restart logic. The defects were in touch input and page layout, and all existed before leg 3.
+
+**Fixed**
+- Joystick and fire hit areas were 23 px too high. They now share `toCanvasPoint` with the restart button.
+- A finger resting on FIRE shot when another finger landed. `touchstart` now uses `changedTouches`.
+- Releasing the joystick left the player running until the next input. Release now clears the player's input.
+- After rotating from landscape to portrait in mobile emulation, the canvas was 447x687 on a 320x568 screen, clipping the score and joystick. `#app` now has `overflow: hidden`.
+- New `touch.test.ts` (9 tests). `game-states.md` corrected to match.
+
+**Verified in headless Chromium, dev server**
+- All 11 items of the plan's checklist pass, at 1280x720, 320x568 and 568x320, with screenshots viewed.
+- Full playthroughs with real input only: keyboard win (17 s), restart, loss on spikes, restart; touch win at 390x844, then restart.
+- The hit-area, resting-finger and rotation failures were reproduced on the old code with the same scripts.
+- Also checked: a sprite that fails to load during restart returns to the overlay, and the next Enter works.
+- With the cache off and a slow network, restart took 1.3 s. The overlay stayed up with no blank frame, but nothing shows that it is loading. With the normal cache, restart needs no network.
+
+**Not verified**
+- Real phones, Safari and Firefox. Rotation was tested by resizing an emulated mobile viewport.
+
+**For legs 5 to 7**
+- Keyboard and touch both reach `onFire` and `onRestart` in `main.ts`, so sounds need no code in the input files, except perhaps to unlock audio on the first gesture.
+- Holding Space fires on every key repeat, so a shoot sound can overlap itself quickly.
+- Reusable scripts in `/tmp/claude-0/s/062521206277/scratchpad/leg4/`: `desk.cjs`, `touch.cjs` and `play.cjs`; dev server on port 5248. CDP's `touchEnd` lifts the fingers you list, not the ones you leave out.

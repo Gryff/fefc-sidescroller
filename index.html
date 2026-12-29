@@ -23,6 +23,10 @@
                 align-items: center;
                 justify-content: center;
                 min-height: 100vh;
+                /* Without this, the canvas border (or the old canvas width
+                   after a rotation) makes mobile browsers zoom out and report
+                   an inflated window.innerWidth. */
+                overflow: hidden;
                 background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             }
 
