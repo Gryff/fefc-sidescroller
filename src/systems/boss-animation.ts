@@ -4,7 +4,7 @@ import { sprite } from "../ecs/stores";
 import type { BossAnimState } from "../types";
 
 export function updateBossAnimation(bossState: BossAnimState, delta: number): void {
-  const [bossEntityId] = entitiesWith("enemyTag", "sprite");
+  const [bossEntityId] = entitiesWith("bossTag", "sprite");
   if (bossEntityId === undefined) return;
 
   bossState.elapsed += delta;

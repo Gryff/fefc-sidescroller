@@ -1,4 +1,5 @@
 import type {
+  BossTag,
   Collider,
   CollisionEvents,
   Damage,
@@ -35,6 +36,7 @@ export const projectile: Projectile = {};
 export const projectilePool: EntityId[] = [];
 export const playerTag: PlayerTag = {};
 export const enemyTag: EnemyTag = {};
+export const bossTag: BossTag = {};
 export const obstacleTag: ObstacleTag = {};
 export const pickupTag: PickupTag = {};
 export const pickup: Pickup = {};
@@ -56,6 +58,7 @@ export const allStores = {
   projectile,
   playerTag,
   enemyTag,
+  bossTag,
   obstacleTag,
   pickupTag,
   pickup,
