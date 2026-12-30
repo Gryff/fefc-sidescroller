@@ -23,7 +23,7 @@ Move behaviour that PR 29 put in result flags, `GameState` and the game loop int
 |---|---|---|
 | 1 | Boss uses the shared sprite animation | done, awaiting lead review |
 | 2 | Phase rules and movement step | done, awaiting lead review |
-| 3 | Typed events, and firing as an input intent | todo |
+| 3 | Typed events, and firing as an input intent | done, awaiting lead review |
 | 4 | `airborne` component | todo |
 | 5 | Independent review and real-browser playtest | todo |
 
@@ -53,6 +53,7 @@ Fresh eyes on the whole diff against `origin/main`, then a real browser playtest
 - Building the new level before dropping the old one on restart. It needs the `World` class planned in `spec.md`.
 
 ## Open issues
+- A turn and a shot pressed between the same two ticks fire in the old direction, because the shot uses the facing of the last tick. It was so before leg 3, which kept it. Moving `updateFiring` after `updatePlayerInput` would change it.
 
 ## Leg log
 
@@ -70,3 +71,11 @@ Fresh eyes on the whole diff against `origin/main`, then a real browser playtest
 - **Tests:** `resolveOutcome` cases moved to `game-phase.test.ts`. The `isMoving` and `velocity.x` assertions moved from the `endGame` tests to `game-loop.test.ts`, which now checks after both a win and a loss: a runner stops, a held joystick is ignored, a player in mid-air falls, and the right animation stays.
 - **Verified:** typecheck, lint, tests and build pass (221 tests, only the baseline lint warning). Six temporary mutations each failed at least one test: input gated, joystick ungated, input not cleared, animation overriding death, no movement after the end, wrong movement order. Not checked in a browser.
 - **Next runner:** `outcome` is set in the `if (playing)` block and applied at the end of `update()`; derive it from events there. The firing step belongs next to `updatePlayerInput`. `endGame` and restart replace or drop the whole `input` object, so a pending `fire` goes with it if the cleared object sets `fire: false`. In `game-loop.test.ts`, `gameCtx` can now be changed per test.
+
+### Leg 3: events and firing
+- **Changed:** new `src/game-events.ts` (`GameEvent` union and `soundFor`) and `src/systems/firing.ts` (`updateFiring`). `updateHealthDamage`, `updatePickups`, `updateMovement` and `updateFiring` return `GameEvent[]`. The loop collects them and, near the end of `update()`, adds the score, plays the sounds and derives the outcome. `Input` has a `fire` field, which the handlers set; `onFire` is gone. `spawnProjectile` checks the image before the pool and returns whether it spawned, which also removed the baseline lint warning. Updated `audio.md`; removed the fixed `spawnProjectile` item from `spec.md`.
+- **Decisions:** `updateFiring` runs before `updatePlayerInput`, so a shot starts from the same position and facing as before and still moves on its first tick. Sounds go through a `Set`, so each plays at most once per tick, as the flags did. `updatePhysics` and `updateLanding` still return flags; `updateMovement` turns them into events.
+- **Small behaviour changes:** a shot and its sound start on the next tick, not in the key handler. Several presses between two ticks give one shot, not several on the same spot; this needs a frame rate below the key repeat rate, or a key and a touch together. The first shot, which also unlocks audio, may now be heard. If a walker and the boss are hit on one tick, or a coin and a health pickup taken, those two sounds start in entity order, at the same moment.
+- **Tests:** the flag assertions became event assertions. New: two projectiles on one enemy, sound order and score within a tick, taps, key repeats, and presses around the end and a restart, through the real keyboard handlers and loop.
+- **Verified:** typecheck, lint (no warnings), tests (238) and build pass. 14 temporary mutations each failed at least one test. Not checked in a browser.
+- **Next runner:** `updateLanding` still returns a boolean and `updateMovement` makes the `land` event, so replacing `airMs` should not touch events. For leg 5: in the browser, check holding Space, tapping the fire button, and the first shot after loading.

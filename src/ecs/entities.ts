@@ -226,7 +226,7 @@ export async function createAssetPackPlayer(spawn: { x: number; y: number }): Pr
   );
   playerSprite.scale = 2;
   sprite[entityId] = playerSprite;
-  input[entityId] = { left: false, right: false, up: false };
+  input[entityId] = { left: false, right: false, up: false, fire: false };
   position[entityId] = { x: spawn.x, y: spawn.y };
   velocity[entityId] = { x: 0, y: 0 };
   playerTag[entityId] = true;

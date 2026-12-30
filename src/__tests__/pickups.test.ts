@@ -23,33 +23,40 @@ describe("updatePickups", () => {
   }
 
   it.each([
-    ["coin", 10, { scoreDelta: 10, coinCollected: true, healthCollected: false }],
-    ["coin", 0, { scoreDelta: 0, coinCollected: true, healthCollected: false }],
-    ["health", 2, { scoreDelta: 0, coinCollected: false, healthCollected: true }],
-  ] as const)("reports a collected %s worth %i", (kind, value, expected) => {
+    ["coin", 10],
+    ["coin", 0],
+    ["health", 2],
+  ] as const)("reports a collected %s worth %i", (kind, value) => {
     const playerId = makePlayer();
     const pickupId = createEntity();
     pickup[pickupId] = { kind, value };
     collisionEvents[pickupId] = { collidingWith: [playerId] };
 
-    expect(updatePickups()).toEqual(expected);
-    expect(updatePickups()).toEqual({
-      scoreDelta: 0,
-      coinCollected: false,
-      healthCollected: false,
-    });
+    expect(updatePickups()).toEqual([{ type: "pickup", kind, value }]);
+    expect(updatePickups()).toEqual([]);
   });
 
-  it("adds a coin's value to the score and destroys the coin", () => {
+  it("reports nothing for a health pickup the player cannot use", () => {
+    const playerId = makePlayer();
+    delete health[playerId];
+    const pickupId = createEntity();
+    pickup[pickupId] = { kind: "health", value: 1 };
+    collisionEvents[pickupId] = { collidingWith: [playerId] };
+
+    expect(updatePickups()).toEqual([]);
+    expect(pickup[pickupId]).toBeUndefined();
+  });
+
+  it("reports a coin's value and destroys the coin", () => {
     const playerId = makePlayer();
     const coinId = createEntity();
     pickup[coinId] = { kind: "coin", value: 10 };
     pickupTag[coinId] = true;
     collisionEvents[coinId] = { collidingWith: [playerId] };
 
-    const { scoreDelta } = updatePickups();
+    const events = updatePickups();
 
-    expect(scoreDelta).toBe(10);
+    expect(events).toEqual([{ type: "pickup", kind: "coin", value: 10 }]);
     expect(pickup[coinId]).toBeUndefined();
     expect(pickupTag[coinId]).toBeUndefined();
   });
@@ -61,9 +68,9 @@ describe("updatePickups", () => {
     pickupTag[healthId] = true;
     collisionEvents[healthId] = { collidingWith: [playerId] };
 
-    const { scoreDelta } = updatePickups();
+    const events = updatePickups();
 
-    expect(scoreDelta).toBe(0);
+    expect(events).toEqual([{ type: "pickup", kind: "health", value: 10 }]);
     expect(health[playerId].current).toBe(5);
     expect(pickup[healthId]).toBeUndefined();
   });
@@ -87,9 +94,9 @@ describe("updatePickups", () => {
     pickupTag[coinId] = true;
     collisionEvents[coinId] = { collidingWith: [enemyId] };
 
-    const { scoreDelta } = updatePickups();
+    const events = updatePickups();
 
-    expect(scoreDelta).toBe(0);
+    expect(events).toEqual([]);
     expect(pickup[coinId]).toBeDefined();
   });
 
@@ -99,9 +106,9 @@ describe("updatePickups", () => {
     pickup[coinId] = { kind: "coin", value: 10 };
     pickupTag[coinId] = true;
 
-    const { scoreDelta } = updatePickups();
+    const events = updatePickups();
 
-    expect(scoreDelta).toBe(0);
+    expect(events).toEqual([]);
     expect(pickup[coinId]).toBeDefined();
   });
 });

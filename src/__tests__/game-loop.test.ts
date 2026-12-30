@@ -24,7 +24,8 @@ import {
   velocity,
 } from "../ecs/stores";
 import { startGameLoop } from "../game-loop";
-import { createGameState } from "../game-state";
+import { createGameState, restartGame } from "../game-state";
+import { setupKeyboardInput } from "../input/keyboard";
 import type { GameAssets, GameContext, GameState } from "../types";
 
 vi.mock("../rendering/renderer", () => ({ render: vi.fn() }));
@@ -81,7 +82,7 @@ beforeEach(() => {
   playerId = spawn("PLAYER", PLAYER_X);
   playerTag[playerId] = true;
   velocity[playerId] = { x: 0, y: 0 };
-  input[playerId] = { left: false, right: false, up: false };
+  input[playerId] = { left: false, right: false, up: false, fire: false };
   health[playerId] = { current: 2, max: 5 };
 
   now = 0;
@@ -91,6 +92,7 @@ beforeEach(() => {
   gameCtx = {
     canvas: { width: 1280, height: 720 },
     isTouchDevice: false,
+    projectileSpriteTemplate: { image: { complete: true } },
     audio: { playSfx, playMusic } as unknown as GameAudio,
   } as unknown as GameContext;
   startGameLoop(gameCtx, state, {} as GameAssets);
@@ -162,6 +164,145 @@ describe("game loop sounds", () => {
     tick(5);
     expect(sounds()).toEqual([]);
   });
+});
+
+describe("game loop event order", () => {
+  it("plays the sounds of one tick in order, each once, before the jingle", () => {
+    tick(); // on the ground, so the player can jump
+    playSfx.mockClear();
+    input[playerId].fire = true;
+    input[playerId].up = true;
+    spawnShotEnemy(5);
+    spawnShotEnemy(5);
+    bossTag[spawnShotEnemy(1)] = true;
+    // Every shot hits the first enemy it overlaps: move the boss and its shot away.
+    const [boss] = Object.keys(bossTag).map(Number);
+    position[boss].x += 100;
+    position[boss + 1].x += 100;
+    health[playerId].current = 1;
+    for (let i = 0; i < 2; i++) {
+      damage[spawn("OBSTACLE", PLAYER_X)] = { amount: 1 };
+      pickup[spawn("PICKUP", PLAYER_X)] = { kind: "coin", value: 10 };
+    }
+
+    tick();
+
+    expect(sounds()).toEqual([
+      "shoot",
+      "jump",
+      "enemyHit",
+      "bossHit",
+      "playerHurt",
+      "coin",
+    ]);
+    expect(state.score).toBe(20);
+    expect(state.phase).toBe("won"); // a boss kill beats a player death
+    expect(playMusic.mock.calls).toEqual([["won"]]);
+    expect(playMusic.mock.invocationCallOrder[0]).toBeGreaterThan(
+      Math.max(...playSfx.mock.invocationCallOrder),
+    );
+  });
+});
+
+describe("firing", () => {
+  let press: (code: string, repeat?: boolean) => void;
+  let release: (code: string) => void;
+  const shots = () => sounds().filter((name) => name === "shoot").length;
+  const projectiles = () => Object.keys(projectile).length;
+
+  beforeEach(() => {
+    const handlers: Record<string, (event: unknown) => void> = {};
+    vi.stubGlobal("window", {
+      addEventListener: (type: string, handler: (event: unknown) => void) => {
+        handlers[type] = handler;
+      },
+    });
+    setupKeyboardInput(state, () => {});
+    press = (code, repeat = false) => handlers.keydown({ code, repeat });
+    release = (code) => handlers.keyup({ code });
+  });
+
+  it("fires a tap that ends before the next tick, once", () => {
+    press("Space");
+    release("Space");
+    expect(projectiles()).toBe(0);
+    tick(10);
+    expect(projectiles()).toBe(1);
+    expect(shots()).toBe(1);
+    expect(state.player.isAttacking).toBe(true);
+  });
+
+  it("fires on every key repeat while Space is held", () => {
+    press("Space");
+    tick(2);
+    for (let i = 0; i < 4; i++) {
+      press("Space", true);
+      tick(2);
+    }
+    expect(shots()).toBe(5);
+    expect(projectiles()).toBe(5);
+  });
+
+  it("starts at the player's position, facing as on the last tick", () => {
+    press("ArrowRight");
+    press("Space");
+    tick();
+    const [first] = Object.keys(projectile).map(Number);
+    expect(velocity[first].x).toBeLessThan(0);
+    expect(position[first].x).toBeCloseTo(PLAYER_X + velocity[first].x);
+  });
+
+  it("restarts the attack timer", () => {
+    state.player.isAttacking = true;
+    state.player.attackTimer = 300;
+    press("Space");
+    tick();
+    expect(state.player.attackTimer).toBe(0); // no sprite, so nothing counts
+  });
+
+  it("makes no sound and keeps the pooled id if the image is not loaded", () => {
+    const image = gameCtx.projectileSpriteTemplate.image as { complete: boolean };
+    image.complete = false;
+    projectilePool.push(99);
+    press("Space");
+    tick();
+    expect(sounds()).toEqual([]);
+    expect(projectilePool).toEqual([99]);
+  });
+
+  it.each(["won", "lost"] as const)(
+    "drops a press around the end (%s), also after a restart",
+    async (outcome) => {
+      if (outcome === "won") {
+        bossTag[spawnShotEnemy(1)] = true;
+      } else {
+        health[playerId].current = 1;
+        damage[spawn("OBSTACLE", PLAYER_X)] = { amount: 1 };
+      }
+      press("Space"); // the last press before the end still fires
+      tick();
+      expect(state.phase).toBe(outcome);
+      expect(shots()).toBe(1);
+
+      press("Space", true);
+      tick(5);
+      expect(shots()).toBe(1);
+
+      await restartGame(state, () => {
+        press("Space", true); // still held while the level loads
+        const id = spawn("PLAYER", PLAYER_X);
+        playerTag[id] = true;
+        velocity[id] = { x: 0, y: 0 };
+        input[id] = { left: false, right: false, up: false, fire: false };
+        press("Space", true);
+        return Promise.resolve();
+      });
+      expect(state.phase).toBe("playing");
+      tick(5);
+      expect(shots()).toBe(1);
+      expect(projectiles()).toBe(0);
+    },
+  );
 });
 
 describe.each([

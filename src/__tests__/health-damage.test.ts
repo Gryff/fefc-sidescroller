@@ -143,10 +143,10 @@ describe("updateHealthDamage", () => {
       damage[dealerId] = { amount: 1 };
       collisionEvents[dealerId] = { collidingWith: [playerId] };
 
-      const result = updateHealthDamage();
+      const events = updateHealthDamage();
 
       expect(health[playerId].current).toBe(2);
-      expect(result.playerDied).toBe(false);
+      expect(events).toEqual([{ type: "hit", target: "player", died: false }]);
     });
 
     it("uses the damage amount when > 1", () => {
@@ -163,7 +163,7 @@ describe("updateHealthDamage", () => {
       expect(health[playerId].current).toBe(2);
     });
 
-    it("returns playerDied true when player health reaches 0", () => {
+    it("reports the player's death when player health reaches 0", () => {
       const playerId = createEntity();
       playerTag[playerId] = true;
       health[playerId] = { current: 1, max: 3 };
@@ -172,9 +172,9 @@ describe("updateHealthDamage", () => {
       damage[dealerId] = { amount: 1 };
       collisionEvents[dealerId] = { collidingWith: [playerId] };
 
-      const result = updateHealthDamage();
+      const events = updateHealthDamage();
 
-      expect(result.playerDied).toBe(true);
+      expect(events).toEqual([{ type: "hit", target: "player", died: true }]);
     });
 
     it("damages the player on contact with an obstacle (no enemyTag)", () => {
@@ -236,10 +236,10 @@ describe("updateHealthDamage", () => {
       playerTag[playerId] = true;
       health[playerId] = { current: 3, max: 3 };
 
-      const result = updateHealthDamage();
+      const events = updateHealthDamage();
 
       expect(health[playerId].current).toBe(3);
-      expect(result.playerDied).toBe(false);
+      expect(events).toEqual([]);
     });
   });
 
@@ -323,9 +323,9 @@ describe("updateHealthDamage", () => {
       damage[dealerId] = { amount: 1 };
       collisionEvents[dealerId] = { collidingWith: [playerId] };
 
-      const result = updateHealthDamage();
+      const events = updateHealthDamage();
 
-      expect(result.playerDied).toBe(true);
+      expect(events).toEqual([{ type: "hit", target: "player", died: true }]);
       expect(invulnerable[playerId]).toBeUndefined();
     });
   });
@@ -350,69 +350,83 @@ describe("updateHealthDamage", () => {
       collisionEvents[dealerId] = { collidingWith: [playerId] };
       return playerId;
     }
-    const none = { enemyHit: false, bossHit: false, playerHit: false };
 
-    it.each([2, 1])("reports a walker hit at %i health", (current) => {
+    it.each([
+      [2, false],
+      [1, true],
+    ])("reports a walker hit at %i health, died=%s", (current, died) => {
       hitEnemy(current, false);
-      expect(updateHealthDamage()).toMatchObject({ ...none, enemyHit: true });
+      expect(updateHealthDamage()).toEqual([
+        { type: "hit", target: "walker", died },
+      ]);
     });
 
-    it.each([2, 1])("reports a boss hit at %i health", (current) => {
+    it.each([
+      [2, false],
+      [1, true],
+    ])("reports a boss hit at %i health, died=%s", (current, died) => {
       hitEnemy(current, true);
-      expect(updateHealthDamage()).toMatchObject({ ...none, bossHit: true });
+      expect(updateHealthDamage()).toEqual([
+        { type: "hit", target: "boss", died },
+      ]);
     });
 
-    it.each([2, 1])("reports a player hit at %i health", (current) => {
+    it.each([
+      [2, false],
+      [1, true],
+    ])("reports a player hit at %i health, died=%s", (current, died) => {
       touchPlayer(current);
-      expect(updateHealthDamage()).toMatchObject({ ...none, playerHit: true });
+      expect(updateHealthDamage()).toEqual([
+        { type: "hit", target: "player", died },
+      ]);
     });
 
     it("reports no player hit during i-frames", () => {
       invulnerable[touchPlayer(3)] = { remaining: 500 };
-      expect(updateHealthDamage()).toMatchObject(none);
+      expect(updateHealthDamage()).toEqual([]);
     });
 
     it("reports nothing without a collision", () => {
-      expect(updateHealthDamage()).toMatchObject(none);
+      expect(updateHealthDamage()).toEqual([]);
     });
-  });
 
-  describe("bossDied", () => {
-    it("is true on the killing hit", () => {
+    it("reports both deaths, the boss first, when both die in one call", () => {
+      touchPlayer(1);
       hitEnemy(1, true);
-      expect(updateHealthDamage()).toMatchObject({
-        playerDied: false,
-        bossDied: true,
+      expect(updateHealthDamage()).toEqual([
+        { type: "hit", target: "boss", died: true },
+        { type: "hit", target: "player", died: true },
+      ]);
+    });
+
+    // Both projectiles overlap the enemy on the same tick.
+    function hitEnemyTwice(current: number): number[] {
+      const enemyId = createEntity();
+      enemyTag[enemyId] = true;
+      health[enemyId] = { current, max: 10 };
+      return [0, 1].map(() => {
+        const projId = createEntity();
+        projectile[projId] = { active: true };
+        collisionEvents[projId] = { collidingWith: [enemyId] };
+        return projId;
       });
+    }
+
+    it("counts both projectiles when the enemy survives the first", () => {
+      const shots = hitEnemyTwice(2);
+      expect(updateHealthDamage()).toEqual([
+        { type: "hit", target: "walker", died: false },
+        { type: "hit", target: "walker", died: true },
+      ]);
+      expect(shots.map((id) => projectile[id].active)).toEqual([false, false]);
     });
 
-    it("is false for a non-fatal hit", () => {
-      hitEnemy(2, true);
-      expect(updateHealthDamage().bossDied).toBe(false);
-    });
-
-    it("is false when a walker is killed", () => {
-      hitEnemy(1, false);
-      expect(updateHealthDamage().bossDied).toBe(false);
-    });
-
-    it("is false in a world with no boss", () => {
-      expect(updateHealthDamage().bossDied).toBe(false);
-    });
-
-    it("reports both deaths when boss and player die in one call", () => {
-      hitEnemy(1, true);
-      const playerId = createEntity();
-      playerTag[playerId] = true;
-      health[playerId] = { current: 1, max: 5 };
-      const dealerId = createEntity();
-      damage[dealerId] = { amount: 1 };
-      collisionEvents[dealerId] = { collidingWith: [playerId] };
-
-      expect(updateHealthDamage()).toMatchObject({
-        playerDied: true,
-        bossDied: true,
-      });
+    it("lets the second projectile fly on when the first one kills", () => {
+      const shots = hitEnemyTwice(1);
+      expect(updateHealthDamage()).toEqual([
+        { type: "hit", target: "walker", died: true },
+      ]);
+      expect(shots.map((id) => projectile[id].active)).toEqual([false, true]);
     });
   });
 });

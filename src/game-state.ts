@@ -33,11 +33,11 @@ export function createGameState(): GameState {
 export function endGame(state: GameState, outcome: GameOutcome): void {
   state.phase = outcome;
 
-  // Movement keeps running after the end, so a held key must not keep the
-  // player running or jumping.
+  // Movement and firing keep running after the end, so a held key or a pending
+  // shot must not carry over.
   const [playerEntityId] = entitiesWith("playerTag", "input");
   if (playerEntityId === undefined) return;
-  input[playerEntityId] = { left: false, right: false, up: false };
+  input[playerEntityId] = { left: false, right: false, up: false, fire: false };
   if (outcome === "lost") setAnimation(playerEntityId, "death");
 }
 

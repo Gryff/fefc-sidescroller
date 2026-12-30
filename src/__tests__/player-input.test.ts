@@ -24,7 +24,7 @@ function spawnPlayer(): number {
   const id = createEntity();
   playerTag[id] = true;
   velocity[id] = { x: 0, y: 0 };
-  input[id] = { left: false, right: false, up: false };
+  input[id] = { left: false, right: false, up: false, fire: false };
   return id;
 }
 

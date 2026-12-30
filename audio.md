@@ -35,7 +35,7 @@ Small additions made during implementation. The text below includes them.
 
 | Sound | Trigger | Volume |
 |---|---|---|
-| `shoot` | `onFire` in `main.ts` | 0.25 |
+| `shoot` | a projectile is spawned | 0.25 |
 | `enemyHit` | a projectile hits a walker, killing it or not | 0.4 |
 | `bossHit` | a projectile hits the boss, including the last hit | 0.45 |
 | `playerHurt` | the player loses health, including the last hit | 0.5 |
@@ -109,7 +109,7 @@ Signal path: source → volume gain → master gain (0 when muted) → `Dynamics
 
 The button is a DOM element, not drawn on the canvas. That needs no hit testing, works for mouse and touch, and stays available over the win and lose overlay.
 
-The first shot is silent if that key press is also what unlocks audio. On touch, sound starts when the first finger lifts, so a player who holds the joystick hears nothing until then. Both are accepted.
+The first shot may be silent if that key press is also what unlocks audio: it plays on the next tick, and the context may not be running yet. On touch, sound starts when the first finger lifts, so a player who holds the joystick hears nothing until then. Both are accepted.
 
 ### Landing
 After `resolveWorldGround`, `grounded` is reliable: running `updatePhysics`, `updatePlatformCollision` and `resolveWorldGround` for 300 ticks on the floor and on a platform showed no flicker, at frame rates from 10 to 240 fps. A plain "was in the air, now grounded" check still misfires twice:
@@ -153,12 +153,13 @@ Volumes were balanced by measurement, not by ear.
 - **`src/game-state.ts`**: `airMs: 0`.
 - **`src/config.ts`**: `LANDING = { minAirMs: 100 }`.
 - **`src/systems/physics.ts`**: `updatePhysics` returns `{ playerJumped: boolean }`.
-- **`src/systems/health-damage.ts`**: also return `enemyHit`, `bossHit` and `playerHit`. Read `bossTag` before `destroyEntity`. `playerHit` is true only when health is lost, not during i-frames.
-- **`src/systems/pickups.ts`**: also return `coinCollected` and `healthCollected`. Do not infer a coin from `scoreDelta`.
-- **`src/game-loop.ts`**: play sounds from those results, and call `audio.playMusic(outcome)` next to `endGame` (track names match the outcomes). `updateMovement` in `src/systems/movement.ts` calls `updateLanding` after `resolveWorldGround`.
+- **`src/game-events.ts`**: the `GameEvent` union that systems return, and `soundFor(event)`, which maps each event to its sound.
+- **`src/systems/health-damage.ts`**: return a `hit` event per hit. Read `bossTag` before `destroyEntity`. The player is hit only when health is lost, not during i-frames.
+- **`src/systems/pickups.ts`**: return a `pickup` event per collected item, including a coin worth 0.
+- **`src/systems/firing.ts`**: turn `input.fire` into a projectile and a `shot` event. The input handlers only set `input.fire`.
+- **`src/game-loop.ts`**: play the sounds of the tick's events in one place, each at most once per tick, and call `audio.playMusic(outcome)` next to `endGame` (track names match the outcomes). `updateMovement` in `src/systems/movement.ts` calls `updateLanding` after `resolveWorldGround`.
 - **`src/main.ts`**:
-  - Call `loadAssets()`, then `createAudio()`, `playMusic("level")` and `setupAudioControls`, then set up the input. By then every image has loaded, so slow sounds cannot hold it up, and `onFire` can never run before `audio` exists.
-  - `onFire` also plays `shoot`.
+  - Call `loadAssets()`, then `createAudio()`, `playMusic("level")` and `setupAudioControls`, then set up the input. By then every image has loaded, so slow sounds cannot hold it up.
   - `onRestart` calls `playMusic("level")` after `restartGame` resolves, only if `state.phase === "playing"`.
 - **`index.html`**: `<button id="soundButton" type="button" tabindex="-1">`, fixed at the top right, at least 44 px high, with `touch-action: manipulation`.
 
@@ -182,7 +183,7 @@ Stub `AudioContext`, `fetch` and `localStorage` with `vi.stubGlobal`.
 `game-loop.test.ts`: with rendering mocked, each event plays its sound, and each outcome its jingle, once.
 
 Existing files
-- `health-damage.test.ts`: cases for the three new fields, including i-frames and killing hits. Two existing `toEqual` checks on the whole result need the new fields, or `toMatchObject`.
+- `health-damage.test.ts`: cases for the `hit` events, including i-frames and killing hits.
 - `pickups.test.ts` and `physics.test.ts`: cases for the new return values.
 - `player-input.test.ts`: add `airMs` to its `PlayerState` literal.
 

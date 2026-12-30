@@ -1,3 +1,4 @@
+import type { GameEvent } from "../game-events";
 import type { PlayerState } from "../types";
 import { updateLanding } from "./landing";
 import { resolveWorldGround, updatePhysics } from "./physics";
@@ -11,10 +12,12 @@ const TARGET_FRAME_MS = 1000 / 60;
 export function updateMovement(
   player: PlayerState,
   delta: number,
-): { playerJumped: boolean; playerLanded: boolean } {
+): GameEvent[] {
+  const events: GameEvent[] = [];
   const { playerJumped } = updatePhysics(delta / TARGET_FRAME_MS);
+  if (playerJumped) events.push({ type: "jump" });
   updatePlatformCollision();
   resolveWorldGround();
-  const playerLanded = updateLanding(player, delta);
-  return { playerJumped, playerLanded };
+  if (updateLanding(player, delta)) events.push({ type: "land" });
+  return events;
 }

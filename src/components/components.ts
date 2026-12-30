@@ -48,6 +48,8 @@ export type Input = Record<
     left: boolean;
     right: boolean;
     up: boolean;
+    // A shot waiting for the next tick. Stays set after a quick tap.
+    fire: boolean;
   }
 >;
 

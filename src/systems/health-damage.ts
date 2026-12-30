@@ -13,38 +13,31 @@ import {
   projectile,
   projectilePool,
 } from "../ecs/stores";
+import type { GameEvent } from "../game-events";
 
-export function updateHealthDamage(): {
-  playerDied: boolean;
-  bossDied: boolean;
-  enemyHit: boolean; // a walker, killed or not
-  bossHit: boolean;
-  playerHit: boolean;
-} {
+// Projectile hits come before contact hits.
+export function updateHealthDamage(): GameEvent[] {
+  const events: GameEvent[] = [];
+
   // Projectile → enemy damage
-  let bossDied = false;
-  let enemyHit = false;
-  let bossHit = false;
   const projectiles = entitiesWith("projectile", "collisionEvents");
   for (const projId of projectiles) {
     if (!projectile[projId].active) continue;
 
-    const events = collisionEvents[projId];
-    for (const otherId of events.collidingWith) {
+    for (const otherId of collisionEvents[projId].collidingWith) {
       if (!(otherId in enemyTag)) continue;
 
       // Read the tag first: destroyEntity clears it.
-      const isBoss = otherId in bossTag;
-      if (isBoss) bossHit = true;
-      else enemyHit = true;
-
+      const target = otherId in bossTag ? "boss" : "walker";
+      let died = false;
       if (otherId in health) {
         health[otherId].current -= 1;
         if (health[otherId].current <= 0) {
-          if (isBoss) bossDied = true;
+          died = true;
           destroyEntity(otherId);
         }
       }
+      events.push({ type: "hit", target, died });
 
       delete collider[projId];
       projectile[projId].active = false;
@@ -54,27 +47,23 @@ export function updateHealthDamage(): {
   }
 
   // Contact → player damage (driven by `damage` component)
-  let playerDied = false;
-  let playerHit = false;
   const dealers = entitiesWith("damage", "collisionEvents");
   for (const dealerId of dealers) {
-    const events = collisionEvents[dealerId];
-    for (const otherId of events.collidingWith) {
+    for (const otherId of collisionEvents[dealerId].collidingWith) {
       if (!(otherId in playerTag)) continue;
       if (!(otherId in health)) continue;
       // Immune during the post-hit window — ignore contact entirely.
       if (otherId in invulnerable) continue;
 
       health[otherId].current -= damage[dealerId].amount;
-      playerHit = true;
-      if (health[otherId].current <= 0) {
-        playerDied = true;
-      } else {
+      const died = health[otherId].current <= 0;
+      events.push({ type: "hit", target: "player", died });
+      if (!died) {
         // Grant i-frames so a sustained overlap only lands one hit.
         invulnerable[otherId] = { remaining: INVULNERABILITY.durationMs };
       }
     }
   }
 
-  return { playerDied, bossDied, enemyHit, bossHit, playerHit };
+  return events;
 }

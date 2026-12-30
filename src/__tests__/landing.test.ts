@@ -33,7 +33,7 @@ let player: PlayerState;
 let playerId: number;
 
 function tick(delta = FRAME_MS): boolean {
-  return updateMovement(player, delta).playerLanded;
+  return updateMovement(player, delta).some((e) => e.type === "land");
 }
 
 function countLandings(ticks: number): number {
@@ -61,7 +61,7 @@ beforeEach(() => {
   playerId = createEntity();
   playerTag[playerId] = true;
   velocity[playerId] = { x: 0, y: 0 };
-  input[playerId] = { left: false, right: false, up: false };
+  input[playerId] = { left: false, right: false, up: false, fire: false };
   collider[playerId] = {
     ...COLLIDER_SIZE.PLAYER,
     layer: COLLISION_LAYER.PLAYER,

@@ -19,7 +19,7 @@ import type { GameOutcome, GameState } from "../types";
 function spawnPlayer(): number {
   const id = createEntity();
   playerTag[id] = true;
-  input[id] = { left: false, right: false, up: false };
+  input[id] = { left: false, right: false, up: false, fire: false };
   sprite[id] = {
     image: {} as HTMLImageElement,
     width: 80,
@@ -68,13 +68,18 @@ describe("createGameState", () => {
 describe("endGame", () => {
   it.each(["won", "lost"] as const)("clears the input when %s", (outcome) => {
     const id = spawnPlayer();
-    input[id] = { left: true, right: true, up: true };
+    input[id] = { left: true, right: true, up: true, fire: true };
     const state = createGameState();
 
     endGame(state, outcome);
 
     expect(state.phase).toBe(outcome);
-    expect(input[id]).toEqual({ left: false, right: false, up: false });
+    expect(input[id]).toEqual({
+      left: false,
+      right: false,
+      up: false,
+      fire: false,
+    });
   });
 
   it("starts the death animation at frame 0 on a loss", () => {

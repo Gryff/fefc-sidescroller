@@ -1,4 +1,4 @@
-import type { EntityId, Sprite } from "../components/components";
+import type { Sprite } from "../components/components";
 import { COLLIDER_SIZE, COLLISION_LAYER, COLLISION_MASK, PROJECTILE } from "../config";
 import { entitiesWith } from "../ecs/query";
 import {
@@ -12,38 +12,32 @@ import {
   velocity,
 } from "../ecs/stores";
 
+// Returns whether a projectile was spawned.
 export function spawnProjectile(
   template: Sprite[number],
   facingRight: boolean,
-): void {
+): boolean {
   const [playerEntityId] = entitiesWith("playerTag", "position");
-  if (playerEntityId === undefined) return;
+  if (playerEntityId === undefined || !template.image.complete) return false;
 
-  let projEntityId: EntityId;
-  if (projectilePool.length > 0) {
-    projEntityId = projectilePool.pop()!;
-  } else {
-    projEntityId = createEntity();
-  }
-
-  if (template.image.complete) {
-    sprite[projEntityId] = { ...template, currentFrame: 0 };
-    position[projEntityId] = {
-      x: position[playerEntityId].x,
-      y: position[playerEntityId].y,
-    };
-    velocity[projEntityId] = {
-      x: facingRight ? PROJECTILE.speed : -PROJECTILE.speed,
-      y: 0,
-    };
-    flying[projEntityId] = true;
-    projectile[projEntityId] = { active: true };
-    collider[projEntityId] = {
-      ...COLLIDER_SIZE.PROJECTILE,
-      layer: COLLISION_LAYER.PROJECTILE,
-      mask: COLLISION_MASK.PROJECTILE,
-    };
-  }
+  const projEntityId = projectilePool.pop() ?? createEntity();
+  sprite[projEntityId] = { ...template, currentFrame: 0 };
+  position[projEntityId] = {
+    x: position[playerEntityId].x,
+    y: position[playerEntityId].y,
+  };
+  velocity[projEntityId] = {
+    x: facingRight ? PROJECTILE.speed : -PROJECTILE.speed,
+    y: 0,
+  };
+  flying[projEntityId] = true;
+  projectile[projEntityId] = { active: true };
+  collider[projEntityId] = {
+    ...COLLIDER_SIZE.PROJECTILE,
+    layer: COLLISION_LAYER.PROJECTILE,
+    mask: COLLISION_MASK.PROJECTILE,
+  };
+  return true;
 }
 
 export function updateProjectiles(

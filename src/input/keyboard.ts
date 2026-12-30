@@ -11,7 +11,6 @@ export function isRestartKey(code: string, repeat: boolean): boolean {
 // Handlers must read nested state through `state`: a restart replaces it.
 export function setupKeyboardInput(
   state: GameState,
-  onFire: () => void,
   onRestart: () => void,
 ): void {
   window.addEventListener("keydown", (event) => {
@@ -33,9 +32,7 @@ export function setupKeyboardInput(
       input[playerEntityId].up = true;
     }
     if (event.code === "Space") {
-      state.player.isAttacking = true;
-      state.player.attackTimer = 0;
-      onFire();
+      input[playerEntityId].fire = true;
     }
   });
 

@@ -32,13 +32,16 @@ function finger(identifier: number, x: number, y: number): Finger {
 
 let state: GameState;
 let send: (type: string, changed: Finger[], all?: Finger[]) => void;
-const onFire = vi.fn();
+let player: number;
 const onRestart = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
   resetStores();
   state = createGameState();
+  player = createEntity();
+  playerTag[player] = true;
+  input[player] = { left: false, right: false, up: false, fire: false };
 
   const handlers: Record<string, (event: unknown) => void> = {};
   const canvas = {
@@ -54,7 +57,6 @@ beforeEach(() => {
   setupTouchInput(
     canvas as unknown as HTMLCanvasElement,
     state,
-    onFire,
     onRestart,
   );
   send = (type, changed, all = changed) =>
@@ -67,14 +69,26 @@ beforeEach(() => {
 
 describe("touch input", () => {
   it.each([
-    ["just above", FIRE.top - 1, 0],
-    ["top edge", FIRE.top + 1, 1],
-    ["bottom edge", FIRE.bottom - 1, 1],
-    ["just below", FIRE.bottom + 1, 0],
-  ])("fires only where the button is drawn: %s", (_name, y, shots) => {
+    ["just above", FIRE.top - 1, false],
+    ["top edge", FIRE.top + 1, true],
+    ["bottom edge", FIRE.bottom - 1, true],
+    ["just below", FIRE.bottom + 1, false],
+  ])("fires only where the button is drawn: %s", (_name, y, fires) => {
     send("touchstart", [finger(0, FIRE.x, y)]);
 
-    expect(onFire).toHaveBeenCalledTimes(shots);
+    expect(input[player].fire).toBe(fires);
+  });
+
+  it("keeps a tap that ends before the next tick, and fires once per touch", () => {
+    const tap = finger(0, FIRE.x, FIRE.top + 10);
+    send("touchstart", [tap]);
+    send("touchend", [tap], []);
+    expect(input[player].fire).toBe(true);
+
+    send("touchstart", [tap]);
+    input[player].fire = false; // consumed by a tick
+    send("touchmove", [tap]);
+    expect(input[player].fire).toBe(false);
   });
 
   it("measures joystick movement from its drawn centre", () => {
@@ -89,9 +103,6 @@ describe("touch input", () => {
   });
 
   it("stops the player when the joystick is released", () => {
-    const player = createEntity();
-    playerTag[player] = true;
-    input[player] = { left: false, right: false, up: false };
     send("touchstart", [finger(0, STICK.x, STICK.y)]);
     const moved = finger(0, STICK.x + JOYSTICK.size / 2, STICK.y);
     send("touchmove", [moved]);
@@ -109,7 +120,7 @@ describe("touch input", () => {
 
     send("touchstart", [stick], [resting, stick]);
 
-    expect(onFire).not.toHaveBeenCalled();
+    expect(input[player].fire).toBe(false);
     expect(state.joystick.touchId).toBe(1);
   });
 
@@ -135,7 +146,7 @@ describe("touch input", () => {
       finger(1, STICK.x, STICK.y),
     ]);
 
-    expect(onFire).not.toHaveBeenCalled();
+    expect(input[player].fire).toBe(false);
     expect(state.joystick.active).toBe(false);
   });
 });
