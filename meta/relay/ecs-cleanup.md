@@ -1,0 +1,64 @@
+# Relay baton: ECS cleanup
+
+Follow-up to PR 29 (`progress.md` is that PR's log). One agent holds this at a time. Read it all before starting; update it before handing back.
+
+## Goal
+Move behaviour that PR 29 put in result flags, `GameState` and the game loop into components and small systems. Players should notice no difference, except where a leg says so.
+
+## Rules
+- Stay inside your leg. Log other finds under "Open issues" instead of fixing them.
+- Do not commit, push, switch branches or touch git history. The lead agent reviews and commits. Do not start subagents.
+- Before handing back, all of these pass with no new lint warnings (baseline: 211 tests, one warning in `projectile.ts`). They are independent, so run them at the same time:
+  `npm run typecheck & npm run lint & npm test & npx vite build --outDir "$(mktemp -d)" & wait` (read each result; `wait` hides exit codes)
+- Never weaken or delete a test to get green. When an API goes away, move its behavioural assertions to the replacement. Prove that new tests can fail.
+- No new dependencies. Match the existing style; prefer the simplest thing. No event bus, no `World` class.
+- Update docs that describe current behaviour (`spec.md`, `audio.md`, `level-design-research.md`) if your change makes them wrong. `meta/plans/*` and `progress.md` are history: leave them.
+- Keep any script you write to about a minute. Stop only processes you started, by PID. Scratch files stay out of the repo.
+- Report honestly: say what you did not verify.
+- Append a short leg entry: what changed, decisions and why, how verified, advice for the next runner.
+
+## Legs
+
+| # | Task | Status |
+|---|---|---|
+| 1 | Boss uses the shared sprite animation | done, awaiting lead review |
+| 2 | Phase rules and movement step | todo |
+| 3 | Typed events, and firing as an input intent | todo |
+| 4 | `airborne` component | todo |
+| 5 | Independent review and real-browser playtest | todo |
+
+### Leg 1: boss animation
+Build the boss with `createAnimatedSprite` and a one-row looping animation whose `frameCount` comes from the level data (500 ms per frame, as now). Delete `systems/boss-animation.ts`, `BossAnimState`, `GameState.boss` and `BOSS.animInterval`. Keep `bossTag`: it drives the win condition. Keep tests that the boss animates, that walkers are unaffected by it, and add one for a boss with more than 2 frames.
+
+### Leg 2: phase rules and movement step
+- Move `isGameOver` and `resolveOutcome` (pure) out of `game-state.ts` into `src/game-phase.ts`, importing nothing but types. Renderer and input import from there. No re-exports.
+- Gate only `applyJoystickInput` on `playing`; let `updatePlayerInput` always run. With `input` cleared by `endGame`, it zeroes `velocity.x` and `isMoving` itself, so `endGame` stops doing that by hand. Test the result through the real loop: a player who was running stops after a win and after a loss.
+- Avoid the mid-tick phase change deciding later steps by accident: make it clear in `update()` which steps run in which phase.
+- Export one movement step (physics, platforms, world ground, landing, in order) that both `game-loop.ts` and `landing.test.ts` use, so the test no longer copies the system order.
+
+### Leg 3: events and firing
+- `updateHealthDamage` and `updatePickups` return typed events (discriminated union in one file), not booleans. Suggested: `{ type: "hit"; target: "player" | "boss" | "walker"; died: boolean }` and `{ type: "pickup"; kind: PickupKind; value: number }`. Movement's jump and land join them if it stays simple. Score and outcome derive from events.
+- One pure function maps an event to a sound name; the loop has one place that plays them. Systems still import no audio.
+- Keep: a boss kill beats a player death on the same tick; one hurt sound per hit; `playerHit` never during i-frames; an unusable health pickup is silent.
+- Firing becomes an intent: input handlers only set `input[player].fire = true`. A system run during the tick consumes it, sets `isAttacking`/`attackTimer`, spawns the projectile and returns a `shot` event only if one was spawned. `onFire` disappears from the handlers and `main.ts`. A quick tap between two ticks must still fire; `endGame` and restart must drop a pending shot.
+- `spawnProjectile` pops the pool before it checks that the image is loaded, which loses the id. Check first.
+
+### Leg 4: `airborne` component
+Replace `PlayerState.airMs` with a component store, `airborne[id] = { ms }`, present only while the entity is off the ground. Register it in `allStores`. Landing detection keeps the 100 ms minimum and stays silent after spawn and zero-delta ticks. Do not move the rest of `PlayerState`.
+
+### Leg 5: review
+Fresh eyes on the whole diff against `origin/main`, then a real browser playtest (`.claude/skills/playtest/SKILL.md`): win, loss and restart, desktop and touch, including sounds played and the boss animating. Fix what you find, small and in scope.
+
+## Not in this relay
+- Building the new level before dropping the old one on restart. It needs the `World` class planned in `spec.md`.
+
+## Open issues
+
+## Leg log
+
+### Leg 1: boss animation
+- **Changed:** `createBoss` builds its sprite with `createAnimatedSprite`: one looping row named `idle`, `frameCount` from the level. Deleted `systems/boss-animation.ts`, `BossAnimState`, `GameState.boss` and their use in the loop. Updated two lines in `level-design-research.md` that described the old system.
+- **Decisions:** `BOSS.animInterval` became `BOSS.frameDuration` (still 500), to keep tuning values in `config.ts` and match `AnimationDef`.
+- **Tests:** `boss-animation.test.ts` now runs `createBoss` and `createWalker` through the real `createAnimatedSprite` and `updateSpriteAnimation`; only `Image` is stubbed. Walkers animate in the same system, so "unaffected" now means they keep their own 100 ms pace, with the boss alive or destroyed. Added a 4-frame boss. Removed the two `state.boss` lines from `game-state.test.ts`, as the field is gone.
+- **Verified:** typecheck, lint, tests and build pass (213 tests, only the baseline lint warning). Each boss test failed under at least one temporary mutation (fixed `frameCount`, no loop, 600 ms, wrong walker animation). Not checked in a browser.
+- **Next runner:** the `Image` stub in `boss-animation.test.ts` is a simple way to test real entity creation. `game-loop.test.ts` spawns entities by hand without sprites, so it does not cover animation.

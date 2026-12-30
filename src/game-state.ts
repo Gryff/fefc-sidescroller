@@ -14,7 +14,6 @@ export function createGameState(): GameState {
       attackTimer: 0,
       airMs: 0,
     },
-    boss: { elapsed: 0, frame: 0 },
     camera: { x: 0, worldWidth: WORLD.width },
     joystick: {
       touchId: null,

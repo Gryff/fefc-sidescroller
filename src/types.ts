@@ -10,11 +10,6 @@ export interface PlayerState {
   airMs: number;
 }
 
-export interface BossAnimState {
-  elapsed: number;
-  frame: number;
-}
-
 export interface CameraState {
   x: number;
   worldWidth: number;
@@ -44,7 +39,6 @@ export type GamePhase = "playing" | GameOutcome | "restarting";
 
 export interface GameState {
   player: PlayerState;
-  boss: BossAnimState;
   camera: CameraState;
   joystick: JoystickState;
   fireButton: FireButtonState;

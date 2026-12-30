@@ -2,7 +2,6 @@ import type { GameAssets, GameContext, GameState } from "./types";
 import { endGame, resolveOutcome } from "./game-state";
 import { applyJoystickInput } from "./input/touch";
 import { render } from "./rendering/renderer";
-import { updateBossAnimation } from "./systems/boss-animation";
 import { updateCollision } from "./systems/collision";
 import { updateEnemyAI } from "./systems/enemy-ai";
 import { updatePlayerInput } from "./systems/player-input";
@@ -72,7 +71,6 @@ function update(
 
   // Animation. A lost game keeps the death animation set by endGame.
   if (state.phase !== "lost") updatePlayerAnimation(state.player, delta);
-  updateBossAnimation(state.boss, delta);
   // Note: updateSpriteAnimation takes raw delta (ms), not normalised dt,
   // because AnimationDef.frameDuration is specified in milliseconds.
   updateSpriteAnimation(delta);

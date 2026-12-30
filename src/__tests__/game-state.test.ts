@@ -72,7 +72,6 @@ describe("createGameState", () => {
 
     expect(a).toEqual(b);
     expect(a.player).not.toBe(b.player);
-    expect(a.boss).not.toBe(b.boss);
     expect(a.camera).not.toBe(b.camera);
     expect(a.joystick).not.toBe(b.joystick);
     expect(a.joystick.dir).not.toBe(b.joystick.dir);
@@ -142,7 +141,6 @@ describe("restartGame", () => {
     const state = createGameState();
     state.score = 50;
     state.player.isAttacking = true;
-    state.boss = { elapsed: 200, frame: 1 };
     state.camera.x = 900;
     state.joystick.touchId = 1;
     state.joystick.active = true;

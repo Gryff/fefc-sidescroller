@@ -32,7 +32,7 @@ export const LANDING = {
 } as const;
 
 export const BOSS = {
-  animInterval: 500,
+  frameDuration: 500, // ms per frame
 } as const;
 
 export const PROJECTILE = {
