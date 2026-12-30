@@ -23,7 +23,6 @@ import { drawOverlay } from "./overlay";
 function drawSprite(
   ctx: CanvasRenderingContext2D,
   entityId: EntityId,
-  cameraX: number,
 ): void {
   const spriteData = sprite[entityId];
   const pos = position[entityId];
@@ -37,10 +36,9 @@ function drawSprite(
       : 0;
 
   const scale = spriteData.scale ?? 1;
-  const screenX = pos.x - cameraX;
   const drawWidth = spriteData.width * scale;
   const drawHeight = spriteData.height * scale;
-  const dx = screenX - drawWidth / 2;
+  const dx = pos.x - drawWidth / 2;
   const dy = pos.y - drawHeight / 2;
   const { width, height } = spriteData;
 
@@ -58,11 +56,11 @@ function drawSprite(
     }
   }
 
-  // Mirror horizontally around screen X so the sprite stays centred after the flip.
+  // Mirror horizontally around its centre so the sprite stays centred after the flip.
   if (spriteData.flipX) {
-    ctx.translate(screenX, 0);
+    ctx.translate(pos.x, 0);
     ctx.scale(-1, 1);
-    ctx.translate(-screenX, 0);
+    ctx.translate(-pos.x, 0);
   }
 
   ctx.drawImage(spriteData.image, sx, sy, width, height, dx, dy, drawWidth, drawHeight);
@@ -83,16 +81,16 @@ export function render(
   state: GameState,
   assets: GameAssets,
 ): void {
-  const { canvas, ctx, isTouchDevice } = gameCtx;
+  const { ctx, view, isTouchDevice } = gameCtx;
 
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.clearRect(0, 0, view.width, view.height);
 
   // Background — parallax driven by camera position. Smoothed, as it is not
   // pixel art and is scaled by uneven amounts to fit the window.
   if (assets.backgroundImage.complete) {
     const sourceWidth = assets.backgroundImage.width / BACKGROUND.sourceWidthDivisor;
     const maxSourceOffset = assets.backgroundImage.width - sourceWidth;
-    const maxCameraX = state.camera.worldWidth - canvas.width;
+    const maxCameraX = state.camera.worldWidth - view.worldWidth;
     const backgroundSourceX = maxCameraX > 0
       ? (state.camera.x / maxCameraX) * maxSourceOffset
       : 0;
@@ -106,14 +104,58 @@ export function render(
       assets.backgroundImage.height,
       0,
       0,
-      canvas.width,
-      canvas.height,
+      view.width,
+      view.height,
     );
     ctx.restore();
   }
 
-  // Entities
-  const cameraX = state.camera.x;
+  // Touch controls, below the level so that they never hide the player: on a
+  // short screen the level starts behind the joystick.
+
+  // Joystick UI. Smoothed, or its round edge is jagged.
+  if (isTouchDevice && assets.joystickImage.complete) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.globalAlpha = JOYSTICK.opacity;
+    ctx.drawImage(
+      assets.joystickImage,
+      JOYSTICK.margin,
+      view.height - JOYSTICK.size - JOYSTICK.margin,
+      JOYSTICK.size,
+      JOYSTICK.size,
+    );
+    ctx.restore();
+  }
+
+  // Fire button UI
+  if (isTouchDevice) {
+    const centerX = view.width - FIRE_BUTTON.margin - FIRE_BUTTON.size / 2;
+    const centerY = view.height - FIRE_BUTTON.margin - FIRE_BUTTON.size / 2;
+    const radius = FIRE_BUTTON.size / 2;
+    ctx.save();
+    ctx.globalAlpha = state.fireButton.active
+      ? FIRE_BUTTON.opacity * 0.5
+      : FIRE_BUTTON.opacity;
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+    ctx.fillStyle = "#ff4444";
+    ctx.fill();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 20px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("FIRE", centerX, centerY);
+    ctx.restore();
+  }
+
+  // The level, in world coordinates. Everything else is in CSS pixels.
+  ctx.save();
+  ctx.scale(view.zoom, view.zoom);
+  ctx.translate(-state.camera.x, view.groundY);
 
   // Platforms (colored rects)
   ctx.save();
@@ -123,7 +165,7 @@ export function render(
   for (const id of entitiesWith("solid", "position", "collider")) {
     const p = position[id];
     const c = collider[id];
-    const x = p.x + c.offsetX - c.width / 2 - cameraX;
+    const x = p.x + c.offsetX - c.width / 2;
     const y = p.y + c.offsetY - c.height / 2;
     ctx.fillRect(x, y, c.width, c.height);
     ctx.strokeRect(x, y, c.width, c.height);
@@ -131,15 +173,15 @@ export function render(
   ctx.restore();
 
   for (const id of entitiesWith("playerTag", "sprite")) {
-    drawSprite(ctx, id, cameraX);
+    drawSprite(ctx, id);
   }
   for (const id of entitiesWith("enemyTag")) {
     if (id in sprite) {
-      drawSprite(ctx, id, cameraX);
+      drawSprite(ctx, id);
     } else if (id in collider && id in position) {
       const p = position[id];
       const c = collider[id];
-      const x = p.x + c.offsetX - c.width / 2 - cameraX;
+      const x = p.x + c.offsetX - c.width / 2;
       const y = p.y + c.offsetY - c.height / 2;
       ctx.save();
       ctx.fillStyle = "#b03a2e";
@@ -153,18 +195,18 @@ export function render(
 
   // Obstacles (spikes)
   for (const id of entitiesWith("obstacleTag", "sprite")) {
-    drawSprite(ctx, id, cameraX);
+    drawSprite(ctx, id);
   }
 
   // Pickups (coins, health)
   for (const id of entitiesWith("pickupTag", "sprite")) {
-    drawSprite(ctx, id, cameraX);
+    drawSprite(ctx, id);
   }
 
   // Projectiles
   for (const projId in projectile) {
     if (projectile[projId] && projectile[projId].active) {
-      drawSprite(ctx, Number(projId), cameraX);
+      drawSprite(ctx, Number(projId));
     }
   }
 
@@ -174,7 +216,7 @@ export function render(
     const p = position[id];
     const c = collider[id];
     const barWidth = c.width;
-    const barX = p.x + c.offsetX - c.width / 2 - cameraX;
+    const barX = p.x + c.offsetX - c.width / 2;
     const colliderTop = p.y + c.offsetY - c.height / 2;
     const barY = colliderTop - HEALTH_BAR.marginAboveCollider - HEALTH_BAR.height;
     const fillRatio = Math.max(0, Math.min(1, h.current / h.max));
@@ -198,12 +240,14 @@ export function render(
     for (const id of entitiesWith("position", "collider")) {
       const pos = position[id];
       const col = collider[id];
-      const left = (pos.x - cameraX) + col.offsetX - col.width / 2;
+      const left = pos.x + col.offsetX - col.width / 2;
       const top = pos.y + col.offsetY - col.height / 2;
       ctx.strokeRect(left, top, col.width, col.height);
     }
     ctx.restore();
   }
+
+  ctx.restore();
 
   // Score HUD — screen-space, top-left
   ctx.save();
@@ -217,45 +261,6 @@ export function render(
   ctx.strokeText(scoreText, 16, 16);
   ctx.fillText(scoreText, 16, 16);
   ctx.restore();
-
-  // Joystick UI. Smoothed, or its round edge is jagged.
-  if (isTouchDevice && assets.joystickImage.complete) {
-    ctx.save();
-    ctx.imageSmoothingEnabled = true;
-    ctx.globalAlpha = JOYSTICK.opacity;
-    ctx.drawImage(
-      assets.joystickImage,
-      JOYSTICK.margin,
-      canvas.height - JOYSTICK.size - JOYSTICK.margin,
-      JOYSTICK.size,
-      JOYSTICK.size,
-    );
-    ctx.restore();
-  }
-
-  // Fire button UI
-  if (isTouchDevice) {
-    const centerX = canvas.width - FIRE_BUTTON.margin - FIRE_BUTTON.size / 2;
-    const centerY = canvas.height - FIRE_BUTTON.margin - FIRE_BUTTON.size / 2;
-    const radius = FIRE_BUTTON.size / 2;
-    ctx.save();
-    ctx.globalAlpha = state.fireButton.active
-      ? FIRE_BUTTON.opacity * 0.5
-      : FIRE_BUTTON.opacity;
-    ctx.beginPath();
-    ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
-    ctx.fillStyle = "#ff4444";
-    ctx.fill();
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 3;
-    ctx.stroke();
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 20px sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText("FIRE", centerX, centerY);
-    ctx.restore();
-  }
 
   // Win / lose overlay, on top of everything
   if (isGameOver(state.phase)) {

@@ -28,7 +28,7 @@ function update(
   gameCtx: GameContext,
   state: GameState,
 ): void {
-  const { canvas, isTouchDevice, audio } = gameCtx;
+  const { view, isTouchDevice, audio } = gameCtx;
   const playing = state.phase === "playing";
   const events: GameEvent[] = [];
 
@@ -43,7 +43,7 @@ function update(
   // killed in mid-air still falls.
   updateEnemyAI();
   events.push(...updateMovement(delta));
-  updateProjectiles(state.camera.x, canvas.width);
+  updateProjectiles(state.camera.x, view.worldWidth);
 
   // Always counts down, or a player who wins during i-frames could stay hidden
   // by the blink.
@@ -63,7 +63,7 @@ function update(
   updateSpriteAnimation(delta);
 
   // Camera
-  updateCamera(state.camera, canvas.width);
+  updateCamera(state.camera, view.worldWidth);
 
   // Reactions to what happened. Each sound plays at most once per tick.
   for (const event of events) {

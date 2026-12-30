@@ -46,8 +46,6 @@ vi.mock("../components/components", () => ({
   }),
 }));
 
-const groundY = WORLD.groundY;
-
 function makeFixture(overrides: Partial<LevelData> = {}): LevelData {
   return {
     name: "Test Level",
@@ -78,8 +76,8 @@ describe("spawnLevel", () => {
     expect(platformIds).toHaveLength(2);
 
     const positions = platformIds.map((id) => position[id]);
-    expect(positions).toContainEqual({ x: 500, y: groundY - 70 });
-    expect(positions).toContainEqual({ x: 900, y: groundY - 50 });
+    expect(positions).toContainEqual({ x: 500, y: -70 });
+    expect(positions).toContainEqual({ x: 900, y: -50 });
 
     const colliders = platformIds.map((id) => collider[id]);
     expect(colliders).toContainEqual(
@@ -111,7 +109,7 @@ describe("spawnLevel", () => {
 
     const bossId = Number(Object.keys(enemyTag)[0]);
     expect(health[bossId]).toEqual({ current: 8, max: 8 });
-    expect(position[bossId]).toEqual({ x: 4000, y: groundY - 20 });
+    expect(position[bossId]).toEqual({ x: 4000, y: -20 });
     expect(damage[bossId]).toEqual({ amount: 1 });
     expect(bossTag[bossId]).toBe(true);
   });
@@ -134,14 +132,14 @@ describe("spawnLevel", () => {
     await spawnLevel(data);
 
     const walkerId = Number(Object.keys(enemyTag)[0]);
-    expect(position[walkerId]).toEqual({ x: 1200, y: groundY });
+    expect(position[walkerId]).toEqual({ x: 1200, y: 0 });
     expect(velocity[walkerId]).toEqual({ x: 0, y: 0 });
     expect(bossTag[walkerId]).toBeUndefined();
     expect(health[walkerId]).toEqual({ current: 2, max: 2 });
     expect(damage[walkerId]).toEqual({ amount: 1 });
     expect(patrolAI[walkerId]).toEqual({
       originX: 1200,
-      originY: groundY,
+      originY: 0,
       range: 120,
       speed: 1.5,
       direction: "right",
@@ -164,11 +162,11 @@ describe("spawnLevel", () => {
     expect(damage[spikeId]).toEqual({ amount: 1 });
     expect(collider[spikeId].layer).toBe(COLLISION_LAYER.OBSTACLE);
     expect(collider[spikeId].mask).toBe(COLLISION_MASK.OBSTACLE);
-    // Sprite bottom rests on the visible floor line (groundY + floorOffset):
+    // Sprite bottom rests on the visible floor line (floorOffset below the ground):
     // center is half the scaled height above it.
     expect(position[spikeId]).toEqual({
       x: 720,
-      y: groundY + SPIKES.floorOffset - (SPIKES.frameHeight * SPIKES.scale) / 2,
+      y: SPIKES.floorOffset - (SPIKES.frameHeight * SPIKES.scale) / 2,
     });
     expect(health[spikeId]).toBeUndefined();
     expect(solid[spikeId]).toBeUndefined();
@@ -187,8 +185,7 @@ describe("spawnLevel", () => {
     expect(position[spikeId]).toEqual({
       x: 500,
       y:
-        groundY -
-        82 +
+        -82 +
         SPIKES.floorOffset -
         (SPIKES.frameHeight * SPIKES.scale) / 2,
     });
@@ -211,8 +208,7 @@ describe("spawnLevel", () => {
     expect(position[pickupId]).toEqual({
       x: 500,
       y:
-        groundY -
-        120 +
+        -120 +
         PICKUP_VISUAL.floorOffset -
         (PICKUP_VISUAL.frameHeight * PICKUP_VISUAL.scale) / 2,
     });
@@ -285,7 +281,7 @@ describe("spawnLevel", () => {
     await spawnLevel(data);
 
     const playerId = Number(Object.keys(playerTag)[0]);
-    expect(position[playerId]).toEqual({ x: 200, y: groundY - 10 });
+    expect(position[playerId]).toEqual({ x: 200, y: -10 });
     expect(playerTag[playerId]).toBe(true);
   });
 

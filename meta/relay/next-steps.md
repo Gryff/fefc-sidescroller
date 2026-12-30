@@ -25,7 +25,7 @@ Make the game fair, playable on a phone, and more than one level long. Working o
 |---|---|---|
 | 1 | Make the first spike fair | done |
 | 2 | Crisp sprites | done |
-| 3 | Resize and rotation | todo |
+| 3 | Resize and rotation | done |
 | 4 | Level parser | todo |
 | 5 | `World` class | todo |
 | 6 | Start menu, pause, controls shown | todo |
@@ -52,7 +52,7 @@ A `World` owns all component stores and the entity counter; systems take a `Worl
 ### Leg 6: menu, pause, controls
 - A start screen before the first level showing the title and controls (keys on desktop, touch hints on touch), started by key or tap. Audio must still unlock on that gesture.
 - Pause with P or Escape and an on-screen button on touch; pause automatically when the page is hidden or loses focus. While paused, nothing moves, timers do not run, held input is dropped and music is suspended. Resuming must not jump.
-- Mention M for sound. Everything fits at 320x568 and 568x320 and covers no existing control.
+- Mention M for sound. Everything fits at 320x568 and 568x320 and covers no existing control. Also remove the canvas margin and border that push its lowest 23 px off the window.
 
 ### Leg 7: levels
 Winning a level with another after it offers the next one; score carries over; winning the last one is the final win. Restart after a loss restarts the current level with the score it was entered with. Player health is full at each level start. Add `level-2.json`: longer or harder than level 1, using only existing entity types and art, with every jump measured as fair and a bot that finishes it. A failed level load must leave a way to retry. Update the playtest skill for both levels.
@@ -71,8 +71,8 @@ Fresh eyes on the whole diff against `origin/main`, then a full browser playtest
 - Nobody has listened to the audio, or tried a real phone, Safari or Firefox. Only the user can.
 - The second spike in level 1 (x 1450) cannot be cleared by a running jump from the platform before it (0 of 19): the player must drop to the ground first. Moving the spike or platform would fix it (leg 7).
 - The coins at x 850 and x 1600 can in practice only be taken by turning back, as each floats over a platform just after a spike (leg 1 log).
-- On a short landscape phone (844x390), a jump from a platform takes most of the player off the top of the screen (seen in leg 1; relevant to leg 3).
-- On high-density screens (most phones) the canvas has one pixel per CSS pixel and the browser scales it up smoothly, so everything on it, text included, is still a little soft. Sprites are clearly sharper than before. A sharper canvas means sizing it by `devicePixelRatio` and scaling the drawing and touch maths; leg 3 could do it if it scales the view anyway (leg 2).
+- If the window is resized while a restart is loading, the canvas is blank until the level is ready, as nothing is drawn in that phase. Only visible if images load slowly; seen with a 150 ms delay per image. Leg 5 could fix it by drawing the old `World` until the new one is ready (leg 3).
+- The canvas has a 20 px top margin and a 3 px border, so its lowest 23 px are always cut off by the window. Nothing important is there, but short phones could use the space (leg 3, not new).
 - The background strip has visible seams where its three pictures meet (seen in leg 2, not new).
 
 ## Leg log
@@ -101,3 +101,12 @@ Fresh eyes on the whole diff against `origin/main`, then a full browser playtest
 - **Verified:** compared screenshots before, with smoothing off everywhere, and after, at 1280x720 and emulated touch at 844x390 and 390x844 (3x density), at the first spike. The background and joystick look as before; player and spikes are crisp. The setting stays off after a resize or rotation. Looked at the player facing left, a shot and GAME OVER on desktop, and GAME OVER on touch. Both error messages appear in the browser. No page errors. Removing any of the smoothing or error lines makes a test fail. Typecheck, lint (no warnings), tests (244) and build pass.
 - **Not verified:** the boss's sprite and the win screen up close, other browsers, real phones.
 - **Next runner:** any code that sets the canvas size resets the whole context, so set smoothing (and any scale) again right after, in `resizeCanvas`. Scale the view by whole numbers if possible: other factors give uneven sprite pixels. After rotating from 390x844 to 844x390 the player is off the bottom of the screen, which is your leg.
+
+### Leg 3: resize and rotation
+- **Design:** world y is now relative to the ground (0 on the ground, negative up), so `WORLD.groundY` is gone and a resize touches no entity. `rendering/view.ts` computes a `View` from the window size: CSS size, `zoom`, visible `worldWidth` and `groundY` for drawing. `createCanvas` updates that one object in place on resize. The renderer draws the level inside one scale and translate, and all else in CSS pixels. `GameContext` holds `view` in place of `canvas`. The simulation takes only `view.worldWidth`, for the camera and for removing far shots.
+- **Changed for players:** rotation and resizing keep everything in place. In windows under 510 px high the level is drawn smaller (0.63 at 568x320, 0.76 at 844x390), so a jump from the highest platform stays on screen, health bar included; these screens also show more of the level sideways. The canvas uses the full pixel density. The touch controls are drawn under the level.
+- **Decisions:** zoom instead of a smaller ground offset, which would put the player behind the controls. Controls go under the level because at 568x320 the zoomed level starts behind the joystick and hid the player. HUD, controls and overlay are not zoomed, so they stay easy to tap. No cap on pixel density. Zoom is not a whole number; sprites looked fine at 3x density. Dropped the vertical limits on shots, which only fly sideways; the old one would have removed shots fired from high jumps.
+- **Tests:** 251 (12 more than the baseline of 239). New `view.test.ts` checks that a jump from the highest platform of every level file fits on screen; other new tests cover pixel density, drawing after a rotation and touch areas after a resize. Ten deliberate breaks each made a test fail.
+- **Verified in the browser:** started at 568x320 and 390x844 (touch, 3x) and 1280x720, and rotated on the ground, near the top of a jump, on a platform, while running, after a loss and during a slowed restart. The player's height followed the normal jump and landing each time, with no fall through a platform. RESTART worked after a rotation, and a tap below it did nothing. A joystick held through a rotation kept working, and FIRE worked at its new place. Bots won with full health at the end on desktop, at 568x320, and while rotating 11 times during play. No page errors. Looked at the screenshots. Typecheck, lint (no warnings), tests and build pass.
+- **Not verified:** real phones, other browsers, high-density speed on a real phone (headless Chromium kept 60 fps at 568x320, 3x), moving between monitors of different density, vertical patrols in a browser (no level uses them), and sprites on a short window at 1x density up close.
+- **Next runner (leg 4):** no y position needs resolving any more. `spawnLevel` passes `entity.y` straight on; only `createSpike` and `createPickup` turn "resting on the floor" into a sprite centre. `view.test.ts` shows how to load every level file with `import.meta.glob`, without Node types. **Leg 6:** lay screens out from `view.width` and `view.height` (CSS pixels), never `canvas.width`. **Leg 7:** a platform top above y -97 may fail the view test; raise `VIEW.minWorldHeight` if so.

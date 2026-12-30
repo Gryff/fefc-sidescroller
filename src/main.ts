@@ -11,7 +11,7 @@ import type { GameContext } from "./types";
 import { createSprite } from "./components/components";
 
 // Bootstrap
-const { canvas, ctx } = createCanvas();
+const { canvas, ctx, view } = createCanvas();
 const level = await loadLevel("/levels/level-1.json");
 await spawnLevel(level);
 const projectileSpriteTemplate = await createSprite("/sprites/donut.png", 48, 48, 1);
@@ -33,8 +33,8 @@ setupAudioControls(
 );
 
 const gameCtx: GameContext = {
-  canvas,
   ctx,
+  view,
   projectileSpriteTemplate,
   isTouchDevice,
   audio,
@@ -49,7 +49,7 @@ const onRestart = async () => {
 
 setupKeyboardInput(state, () => void onRestart());
 if (isTouchDevice) {
-  setupTouchInput(canvas, state, () => void onRestart());
+  setupTouchInput(canvas, view, state, () => void onRestart());
 }
 
 startGameLoop(gameCtx, state, assets);

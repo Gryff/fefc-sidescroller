@@ -93,7 +93,7 @@ What the loader accepts today, with one example of each entity type. The types a
 
 Differences from the original proposal:
 
-- `y` is an offset from the ground (`WORLD.groundY`), negative upwards, not an absolute position. `groundY` is not in the file: it is the window height at page load minus 200.
+- `y` is relative to the ground, negative upwards, as in the game world. Spikes and pickups with `y` 0 rest on the visible floor. The ground is drawn 200 units above the bottom of the window.
 - There is no `background` field. The image is hardcoded in `assets.ts`.
 - Obstacles have no `width` or `height`. The spike size is in `config.ts`.
 - `patrol` also needs a `direction`.

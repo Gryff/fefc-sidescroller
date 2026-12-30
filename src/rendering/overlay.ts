@@ -50,13 +50,13 @@ export function drawOverlay(
   outcome: GameOutcome,
   score: number,
 ): void {
-  const { canvas, ctx, isTouchDevice } = gameCtx;
-  const layout = overlayLayout(canvas.width, canvas.height);
+  const { ctx, view, isTouchDevice } = gameCtx;
+  const layout = overlayLayout(view.width, view.height);
   const { centerX, button } = layout;
 
   ctx.save();
   ctx.fillStyle = OVERLAY.dimColor;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillRect(0, 0, view.width, view.height);
 
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";

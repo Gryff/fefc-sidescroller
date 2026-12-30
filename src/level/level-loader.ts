@@ -1,4 +1,4 @@
-import { setWorld, WORLD } from "../config";
+import { setWorld } from "../config";
 import {
   createAssetPackPlayer,
   createBoss,
@@ -35,22 +35,18 @@ export async function loadLevel(path: string): Promise<LevelData> {
 export async function spawnLevel(data: LevelData): Promise<void> {
   setWorld({ width: data.world.width });
 
-  await createAssetPackPlayer({
-    x: data.playerSpawn.x,
-    y: WORLD.groundY + data.playerSpawn.y,
-  });
+  await createAssetPackPlayer(data.playerSpawn);
 
   for (const entity of data.entities) {
-    const worldY = WORLD.groundY + entity.y;
     switch (entity.type) {
       case "platform":
-        createPlatform(entity.x, worldY, entity.width, entity.height);
+        createPlatform(entity.x, entity.y, entity.width, entity.height);
         break;
       case "boss":
         await createBoss({
           sprite: entity.sprite,
           x: entity.x,
-          y: worldY,
+          y: entity.y,
           health: entity.health,
           damage: entity.damage,
           spriteWidth: entity.spriteWidth,
@@ -63,7 +59,7 @@ export async function spawnLevel(data: LevelData): Promise<void> {
           case "walker":
             await createWalker({
               x: entity.x,
-              y: worldY,
+              y: entity.y,
               health: entity.health,
               damage: entity.damage,
               range: entity.patrol.range,
@@ -82,7 +78,7 @@ export async function spawnLevel(data: LevelData): Promise<void> {
           case "spikes":
             await createSpike({
               x: entity.x,
-              groundY: worldY,
+              y: entity.y,
               damage: entity.damage,
             });
             break;
@@ -100,7 +96,7 @@ export async function spawnLevel(data: LevelData): Promise<void> {
               kind: entity.subtype,
               value: entity.value,
               x: entity.x,
-              groundY: worldY,
+              y: entity.y,
             });
             break;
           default: {

@@ -4,7 +4,6 @@ import {
   CHARACTER_ANIMATIONS,
   COLLISION_LAYER,
   COLLISION_MASK,
-  WORLD,
 } from "../config";
 import {
   bossTag,
@@ -26,6 +25,7 @@ import {
 import { startGameLoop } from "../game-loop";
 import { createGameState, restartGame } from "../game-state";
 import { setupKeyboardInput } from "../input/keyboard";
+import { computeView } from "../rendering/view";
 import type { GameAssets, GameContext, GameState } from "../types";
 
 vi.mock("../rendering/renderer", () => ({ render: vi.fn() }));
@@ -48,7 +48,7 @@ function tick(count = 1): void {
 
 function spawn(layer: keyof typeof COLLISION_LAYER, x: number): number {
   const id = createEntity();
-  position[id] = { x, y: WORLD.groundY };
+  position[id] = { x, y: 0 };
   collider[id] = {
     width: 20,
     height: 20,
@@ -90,7 +90,7 @@ beforeEach(() => {
   playSfx.mockClear();
   playMusic.mockClear();
   gameCtx = {
-    canvas: { width: 1280, height: 720 },
+    view: computeView(1280, 720),
     isTouchDevice: false,
     projectileSpriteTemplate: { image: { complete: true } },
     audio: { playSfx, playMusic } as unknown as GameAudio,
@@ -359,7 +359,7 @@ describe.each([
     expect(y).toBeLessThan(0);
 
     tick(120);
-    expect(position[playerId].y).toBe(WORLD.groundY);
+    expect(position[playerId].y).toBe(0);
   });
 
   it(`keeps the ${animation} animation`, () => {

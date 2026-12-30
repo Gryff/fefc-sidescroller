@@ -40,9 +40,10 @@ export function spawnProjectile(
   return true;
 }
 
+// `viewWidth` is in world units. Projectiles only fly sideways.
 export function updateProjectiles(
   cameraX: number,
-  canvasWidth: number,
+  viewWidth: number,
 ): void {
   const margin = 200;
   for (const projId in projectile) {
@@ -50,9 +51,7 @@ export function updateProjectiles(
       if (position[projId] && velocity[projId]) {
         if (
           position[projId].x < cameraX - margin ||
-          position[projId].x > cameraX + canvasWidth + margin ||
-          position[projId].y < -margin ||
-          position[projId].y > 1000
+          position[projId].x > cameraX + viewWidth + margin
         ) {
           delete collider[Number(projId)];
           projectile[projId].active = false;

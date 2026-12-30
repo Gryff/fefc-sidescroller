@@ -1,4 +1,4 @@
-import { PHYSICS, PLAYER, WORLD } from "../config";
+import { PHYSICS, PLAYER } from "../config";
 import { entitiesWith } from "../ecs/query";
 import { flying, grounded, input, position, velocity } from "../ecs/stores";
 
@@ -35,8 +35,8 @@ export function updatePhysics(dt: number): { playerJumped: boolean } {
 export function resolveWorldGround(): void {
   for (const id of entitiesWith("position", "velocity")) {
     if (id in flying) continue;
-    if (position[id].y >= WORLD.groundY) {
-      position[id].y = WORLD.groundY;
+    if (position[id].y >= 0) {
+      position[id].y = 0;
       velocity[id].y = 0;
       grounded[id] = true;
     }

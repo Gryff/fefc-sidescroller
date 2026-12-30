@@ -4,6 +4,7 @@ import { createEntity, input, playerTag, resetStores } from "../ecs/stores";
 import { createGameState } from "../game-state";
 import { applyJoystickInput, setupTouchInput } from "../input/touch";
 import { overlayLayout } from "../rendering/overlay";
+import { computeView, type View } from "../rendering/view";
 import type { GameState } from "../types";
 
 const WIDTH = 320;
@@ -25,7 +26,7 @@ const STICK = {
 
 type Finger = { identifier: number; clientX: number; clientY: number };
 
-// A finger at a position given in canvas pixels.
+// A finger at a position given in view coordinates.
 function finger(identifier: number, x: number, y: number): Finger {
   return { identifier, clientX: x + LEFT, clientY: y + TOP };
 }
@@ -33,6 +34,7 @@ function finger(identifier: number, x: number, y: number): Finger {
 let state: GameState;
 let send: (type: string, changed: Finger[], all?: Finger[]) => void;
 let player: number;
+let view: View;
 const onRestart = vi.fn();
 
 beforeEach(() => {
@@ -45,8 +47,9 @@ beforeEach(() => {
 
   const handlers: Record<string, (event: unknown) => void> = {};
   const canvas = {
-    width: WIDTH,
-    height: HEIGHT,
+    // Three canvas pixels per CSS pixel, which must not affect the hit areas.
+    width: WIDTH * 3,
+    height: HEIGHT * 3,
     clientLeft: BORDER,
     clientTop: BORDER,
     getBoundingClientRect: () => ({ left: LEFT - BORDER, top: TOP - BORDER }),
@@ -54,8 +57,10 @@ beforeEach(() => {
       handlers[type] = handler;
     },
   };
+  view = computeView(WIDTH, HEIGHT);
   setupTouchInput(
     canvas as unknown as HTMLCanvasElement,
+    view,
     state,
     onRestart,
   );
@@ -122,6 +127,21 @@ describe("touch input", () => {
 
     expect(input[player].fire).toBe(false);
     expect(state.joystick.touchId).toBe(1);
+  });
+
+  it("follows the controls when the window is resized", () => {
+    Object.assign(view, computeView(568, 320));
+
+    send("touchstart", [finger(0, FIRE.x, FIRE.top + 10)]);
+    expect(input[player].fire).toBe(false);
+
+    send("touchstart", [
+      finger(1, 568 - FIRE_BUTTON.margin - 10, 320 - FIRE_BUTTON.margin - 10),
+      finger(2, STICK.x, 320 - JOYSTICK.margin - JOYSTICK.size / 2),
+    ]);
+    expect(input[player].fire).toBe(true);
+    expect(state.joystick.touchId).toBe(2);
+    expect(state.joystick.dir.up).toBe(false);
   });
 
   it("restarts only on a new touch inside the button", () => {

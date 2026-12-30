@@ -52,7 +52,7 @@ export interface WalkerConfig {
 
 export interface SpikeConfig {
   x: number; // world x (sprite center)
-  groundY: number; // world y of the floor line (entity rest position)
+  y: number; // 0 rests on the ground, negative is up
   damage: number;
 }
 
@@ -73,7 +73,7 @@ export async function createSpike(config: SpikeConfig): Promise<void> {
   position[id] = {
     x: config.x,
     y:
-      config.groundY +
+      config.y +
       SPIKES.floorOffset -
       (SPIKES.frameHeight * SPIKES.scale) / 2,
   };
@@ -90,7 +90,7 @@ export interface PickupConfig {
   kind: PickupKind;
   value: number;
   x: number; // world x (sprite center)
-  groundY: number; // resolved world y of the floor line
+  y: number; // 0 rests on the ground, negative is up
 }
 
 // Collectible. Static, no health, no velocity, no solid — it sits in the world
@@ -111,7 +111,7 @@ export async function createPickup(config: PickupConfig): Promise<void> {
   position[id] = {
     x: config.x,
     y:
-      config.groundY +
+      config.y +
       PICKUP_VISUAL.floorOffset -
       (PICKUP_VISUAL.frameHeight * PICKUP_VISUAL.scale) / 2,
   };

@@ -43,7 +43,7 @@ const state = () => page.evaluate(async () => {
 });
 ```
 
-Score and phase are not in the stores. Check them in a screenshot.
+World y is 0 for an entity on the ground and negative above it, at any window size. Score and phase are not in the stores. Check them in a screenshot.
 
 ## A bot that wins level 1
 
@@ -60,7 +60,8 @@ Poll about every 12 ms while holding right. This wins in about 20 s.
 Use a context with `hasTouch` and `isMobile`, and send events with CDP `Input.dispatchTouchEvent`.
 
 - **Lifting one of two fingers:** send `touchEnd` with only the finger that lifts. An empty list lifts them all. `touchMove` without the lifted finger sends no `touchend`, and that finger's next tap is lost, which looks like a dead FIRE button.
-- **Coordinates:** the canvas has a margin and border. Add `getBoundingClientRect()` plus `clientLeft` and `clientTop` to canvas positions.
+- **Coordinates:** the canvas has a margin and border. Add `getBoundingClientRect()` plus `clientLeft` and `clientTop` to positions of the controls, which are in CSS pixels. Do not use `canvas.width`, which is in screen pixels. In a window under 510 px high, the level is drawn smaller (`rendering/view.ts`), so world distances are not CSS pixels.
+- **Rotating:** call `page.setViewportSize` with width and height swapped, then compute the control positions again.
 
 ## Trying a level change without editing files
 

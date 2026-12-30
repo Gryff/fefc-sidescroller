@@ -3,6 +3,7 @@ import { entitiesWith } from "../ecs/query";
 import { input } from "../ecs/stores";
 import { isGameOver } from "../game-phase";
 import { isInRect, overlayLayout } from "../rendering/overlay";
+import type { View } from "../rendering/view";
 import type { GameState, JoystickState } from "../types";
 
 export function detectTouchDevice(): boolean {
@@ -24,8 +25,8 @@ export function applyJoystickInput(
   input[playerEntityId].up = joystickState.dir.up;
 }
 
-// Client coordinates → canvas pixels, allowing for the canvas margin and border.
-function toCanvasPoint(
+// Client coordinates → view coordinates, allowing for the canvas margin and border.
+function toViewPoint(
   canvas: HTMLCanvasElement,
   touch: Touch,
 ): { x: number; y: number } {
@@ -36,18 +37,20 @@ function toCanvasPoint(
   };
 }
 
-// Handlers must read nested state through `state`: a restart replaces it.
+// Handlers must read nested state through `state`: a restart replaces it. The
+// same goes for `view`, which changes when the window is resized.
 export function setupTouchInput(
   canvas: HTMLCanvasElement,
+  view: View,
   state: GameState,
   onRestart: () => void,
 ): void {
   // Only new touches (changedTouches) count, not fingers already on the screen.
   canvas.addEventListener("touchstart", (event) => {
     if (isGameOver(state.phase)) {
-      const { button } = overlayLayout(canvas.width, canvas.height);
+      const { button } = overlayLayout(view.width, view.height);
       const hit = Array.from(event.changedTouches).some((touch) => {
-        const { x, y } = toCanvasPoint(canvas, touch);
+        const { x, y } = toViewPoint(canvas, touch);
         return isInRect(x, y, button);
       });
       if (hit) {
@@ -59,14 +62,14 @@ export function setupTouchInput(
     if (state.phase !== "playing") return;
 
     for (const touch of Array.from(event.changedTouches)) {
-      const { x, y } = toCanvasPoint(canvas, touch);
+      const { x, y } = toViewPoint(canvas, touch);
 
       if (
         state.joystick.touchId === null &&
         x >= JOYSTICK.margin &&
         x <= JOYSTICK.margin + JOYSTICK.size &&
-        y >= canvas.height - JOYSTICK.size - JOYSTICK.margin &&
-        y <= canvas.height - JOYSTICK.margin
+        y >= view.height - JOYSTICK.size - JOYSTICK.margin &&
+        y <= view.height - JOYSTICK.margin
       ) {
         state.joystick.touchId = touch.identifier;
         state.joystick.active = true;
@@ -76,10 +79,10 @@ export function setupTouchInput(
 
       if (
         state.fireButton.touchId === null &&
-        x >= canvas.width - FIRE_BUTTON.margin - FIRE_BUTTON.size &&
-        x <= canvas.width - FIRE_BUTTON.margin &&
-        y >= canvas.height - FIRE_BUTTON.size - FIRE_BUTTON.margin &&
-        y <= canvas.height - FIRE_BUTTON.margin
+        x >= view.width - FIRE_BUTTON.margin - FIRE_BUTTON.size &&
+        x <= view.width - FIRE_BUTTON.margin &&
+        y >= view.height - FIRE_BUTTON.size - FIRE_BUTTON.margin &&
+        y <= view.height - FIRE_BUTTON.margin
       ) {
         state.fireButton.touchId = touch.identifier;
         state.fireButton.active = true;
@@ -94,9 +97,9 @@ export function setupTouchInput(
     if (!state.joystick.active || state.joystick.touchId === null) return;
     for (const touch of Array.from(event.touches)) {
       if (touch.identifier === state.joystick.touchId) {
-        const { x, y } = toCanvasPoint(canvas, touch);
+        const { x, y } = toViewPoint(canvas, touch);
         const centerX = JOYSTICK.margin + JOYSTICK.size / 2;
-        const centerY = canvas.height - JOYSTICK.margin - JOYSTICK.size / 2;
+        const centerY = view.height - JOYSTICK.margin - JOYSTICK.size / 2;
         const dx = x - centerX;
         const dy = y - centerY;
         const threshold = JOYSTICK.size * JOYSTICK.deadzone;

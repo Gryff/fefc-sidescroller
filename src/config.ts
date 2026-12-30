@@ -23,7 +23,14 @@ export const PLAYER = {
 
 export const PHYSICS = {
   gravity: 0.5,
-  groundOffset: 200,
+} as const;
+
+// Distances in world units.
+export const VIEW = {
+  groundOffset: 200, // from the bottom of the view up to world y = 0
+  // The level is zoomed out if the window is shorter than this. Fits the health
+  // bar of a player jumping from the highest platform (top at y = -97).
+  minWorldHeight: 510,
 } as const;
 
 // A shorter time in the air makes no landing sound.
@@ -52,10 +59,9 @@ export const FIRE_BUTTON = {
   opacity: 0.8,
 } as const;
 
-const _world = {
-  width: 3200,
-  groundY: (typeof window !== "undefined" ? window.innerHeight : 768) - 200,
-};
+// World y is relative to the ground: entities on the ground rest at y = 0, and
+// negative is up. Only drawing knows where the ground is on the screen.
+const _world = { width: 3200 };
 
 export const WORLD: Readonly<typeof _world> = _world;
 
@@ -94,12 +100,12 @@ export const SPIKES = {
   frameWidth: 21,
   frameHeight: 21,
   scale: 3,
-  // Entities rest with position.y === WORLD.groundY, but sprites draw centred
+  // Entities rest with position.y === 0, but sprites draw centred
   // on position, so the player's feet (64px frame at scale 2) land 64px below
-  // groundY. Spikes align their sprite bottom to that visible floor line.
+  // that. Spikes align their sprite bottom to that visible floor line.
   floorOffset: 64,
   // The hitbox sits above the visible tips so it overlaps the player's
-  // collider, which is centred near groundY rather than at the drawn feet.
+  // collider, which is centred near y = 0 rather than at the drawn feet.
   collider: { width: 60, height: 40, offsetX: 0, offsetY: -12 },
 } as const;
 
@@ -144,7 +150,7 @@ export const HEALTH_BAR = {
   borderWidth: 1,
 } as const;
 
-// Win / lose overlay. Text offsets are distances above the canvas centre; the
+// Win / lose overlay. Text offsets are distances above the screen centre; the
 // restart button (touch devices) starts at the centre line.
 export const OVERLAY = {
   dimColor: "rgba(0, 0, 0, 0.55)",

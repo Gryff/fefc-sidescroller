@@ -1,5 +1,6 @@
 import type { GameAudio } from "./audio";
 import type { Sprite } from "./components/components";
+import type { View } from "./rendering/view";
 
 export interface PlayerState {
   facingRight: boolean;
@@ -25,8 +26,8 @@ export interface FireButtonState {
 }
 
 export interface GameContext {
-  canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
+  view: View;
   projectileSpriteTemplate: Sprite[number];
   isTouchDevice: boolean;
   audio: GameAudio;

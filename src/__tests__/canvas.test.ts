@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { VIEW } from "../config";
 import {
   createEntity,
   playerTag,
@@ -9,22 +10,43 @@ import {
 import { createGameState } from "../game-state";
 import { createCanvas } from "../rendering/canvas";
 import { render } from "../rendering/renderer";
+import { computeView } from "../rendering/view";
 import type { GameAssets, GameContext } from "../types";
 
-// Like a real context: save and restore cover the smoothing setting, and
-// methods the tests do not look at do nothing.
+// Like a real context: save and restore cover the smoothing setting and the
+// transform, and methods the tests do not look at do nothing.
 function fakeContext() {
-  const saved: boolean[] = [];
-  const drawn: { image: unknown; smoothed: boolean }[] = [];
+  const initial = { smoothed: true, sx: 1, sy: 1, x: 0, y: 0 };
+  let now = initial;
+  const saved: (typeof now)[] = [];
+  // The drawn rectangle is in canvas pixels.
+  const drawn: { image: unknown; smoothed: boolean; rect: number[] }[] = [];
   const base: Record<string, unknown> = {
-    imageSmoothingEnabled: true,
-    save: () => saved.push(ctx.imageSmoothingEnabled),
-    restore: () => {
-      ctx.imageSmoothingEnabled = saved.pop() ?? ctx.imageSmoothingEnabled;
+    reset: () => (now = initial),
+    save: () => saved.push(now),
+    restore: () => (now = saved.pop() ?? now),
+    scale: (x: number, y: number) =>
+      (now = { ...now, sx: now.sx * x, sy: now.sy * y }),
+    translate: (x: number, y: number) =>
+      (now = { ...now, x: now.x + x * now.sx, y: now.y + y * now.sy }),
+    drawImage: (image: unknown, ...args: number[]) => {
+      const [x, y, width, height] = args.slice(-4);
+      drawn.push({
+        image,
+        smoothed: now.smoothed,
+        rect: [
+          now.x + x * now.sx,
+          now.y + y * now.sy,
+          width * now.sx,
+          height * now.sy,
+        ],
+      });
     },
-    drawImage: (image: unknown) =>
-      drawn.push({ image, smoothed: ctx.imageSmoothingEnabled }),
   };
+  Object.defineProperty(base, "imageSmoothingEnabled", {
+    get: () => now.smoothed,
+    set: (smoothed: boolean) => (now = { ...now, smoothed }),
+  });
   const ctx = new Proxy(base, {
     get: (target, key: string) => (key in target ? target[key] : () => {}),
   }) as unknown as CanvasRenderingContext2D;
@@ -34,6 +56,7 @@ function fakeContext() {
 // Setting either size resets the context, as in a browser.
 class FakeCanvas {
   context: CanvasRenderingContext2D | null = null;
+  style = { width: "", height: "" };
   private size = { width: 300, height: 150 };
 
   get width(): number {
@@ -54,14 +77,19 @@ class FakeCanvas {
     return this.context;
   }
   private reset(): void {
-    if (this.context) this.context.imageSmoothingEnabled = true;
+    this.context?.reset();
   }
 }
 
 let element: unknown;
 let canvas: FakeCanvas;
 let drawn: ReturnType<typeof fakeContext>["drawn"];
-let page: { innerWidth: number; innerHeight: number; resize: () => void };
+let page: {
+  innerWidth: number;
+  innerHeight: number;
+  devicePixelRatio: number;
+  resize: () => void;
+};
 
 beforeEach(() => {
   resetStores();
@@ -70,7 +98,12 @@ beforeEach(() => {
   canvas.context = context.ctx;
   drawn = context.drawn;
   element = canvas;
-  page = { innerWidth: 800, innerHeight: 600, resize: () => {} };
+  page = {
+    innerWidth: 800,
+    innerHeight: 600,
+    devicePixelRatio: 1,
+    resize: () => {},
+  };
   vi.stubGlobal("HTMLCanvasElement", FakeCanvas);
   vi.stubGlobal("document", { getElementById: () => element });
   vi.stubGlobal(
@@ -89,7 +122,7 @@ afterEach(() => {
 
 describe("createCanvas", () => {
   it("fills the window with smoothing off, also after a resize", () => {
-    const { ctx } = createCanvas();
+    const { ctx, view } = createCanvas();
 
     expect([canvas.width, canvas.height]).toEqual([800, 600]);
     expect(ctx.imageSmoothingEnabled).toBe(false);
@@ -99,7 +132,16 @@ describe("createCanvas", () => {
     page.resize();
 
     expect([canvas.width, canvas.height]).toEqual([600, 800]);
+    expect(view).toEqual(computeView(600, 800));
     expect(ctx.imageSmoothingEnabled).toBe(false);
+  });
+
+  it("has a canvas pixel for every screen pixel", () => {
+    page.devicePixelRatio = 3;
+    createCanvas();
+
+    expect([canvas.width, canvas.height]).toEqual([2400, 1800]);
+    expect(canvas.style).toEqual({ width: "800px", height: "600px" });
   });
 
   it.each([
@@ -117,15 +159,18 @@ describe("createCanvas", () => {
 });
 
 describe("render", () => {
-  it("smooths the background and joystick but not the sprites", () => {
+  let assets: GameAssets;
+  let player: number;
+
+  beforeEach(() => {
     const image = { complete: true, width: 3072, height: 1024 };
-    const assets = {
+    assets = {
       backgroundImage: { ...image },
       joystickImage: { ...image },
     } as unknown as GameAssets;
-    const player = createEntity();
+    player = createEntity();
     playerTag[player] = true;
-    position[player] = { x: 100, y: 100 };
+    position[player] = { x: 100, y: 0 };
     sprite[player] = {
       image: { ...image } as HTMLImageElement,
       width: 64,
@@ -133,7 +178,11 @@ describe("render", () => {
       frameCount: 1,
       currentFrame: 0,
     };
-    const gameCtx = { ...createCanvas(), isTouchDevice: true } as GameContext;
+  });
+
+  it("smooths the background and joystick but not the sprites, and hides no sprite", () => {
+    const { ctx, view } = createCanvas();
+    const gameCtx = { ctx, view, isTouchDevice: true } as GameContext;
 
     // Twice, so a setting left behind by the first frame shows in the second.
     render(gameCtx, createGameState(), assets);
@@ -141,9 +190,37 @@ describe("render", () => {
 
     const frame = [
       { image: assets.backgroundImage, smoothed: true },
-      { image: sprite[player].image, smoothed: false },
       { image: assets.joystickImage, smoothed: true },
+      { image: sprite[player].image, smoothed: false },
     ];
-    expect(drawn).toEqual([...frame, ...frame]);
+    expect(drawn).toMatchObject([...frame, ...frame]);
+    expect(drawn).toHaveLength(6);
+  });
+
+  it("keeps the level, controls and touch areas in place after a rotation", () => {
+    page.devicePixelRatio = 2;
+    const { ctx, view } = createCanvas();
+    const gameCtx = { ctx, view, isTouchDevice: true } as GameContext;
+    const state = createGameState();
+    state.camera.x = 60;
+    const rects = () => drawn.splice(0).map(({ rect }) => rect);
+
+    render(gameCtx, state, assets);
+    // The ground is 200 px above the bottom, and the player is drawn around it.
+    expect(rects()).toEqual([
+      [0, 0, 1600, 1200],
+      [2 * 32, 2 * (600 - 160), 256, 256],
+      [2 * (40 - 32), 2 * (400 - 32), 128, 128],
+    ]);
+
+    // Half the height the level needs, so the level is drawn at half its size.
+    page.innerHeight = VIEW.minWorldHeight / 2;
+    page.resize();
+    render(gameCtx, state, assets);
+    expect(rects()).toEqual([
+      [0, 0, 1600, 510],
+      [2 * 32, 2 * (255 - 160), 256, 256],
+      [40 - 32, 510 - 200 - 32, 64, 64],
+    ]);
   });
 });

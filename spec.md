@@ -9,7 +9,8 @@ A simple sidescroller game rendered on an HTML canvas. The player runs, jumps an
 ## Features
 
 ### Done ✅
-- ✅ Canvas Rendering: All game visuals are drawn to an HTML canvas, sized to the window. Sprites are drawn without smoothing, so their pixels stay crisp; the background and joystick are smoothed.
+- ✅ Canvas Rendering: All game visuals are drawn to an HTML canvas, sized to the window at the screen's full pixel density. Sprites are drawn without smoothing, so their pixels stay crisp; the background and joystick are smoothed.
+- ✅ Resize & Rotation: The game keeps its place when the window changes size, as world y is relative to the ground and only drawing knows the window height (`rendering/view.ts`). In a window under 510 px high, the level is drawn smaller so that jumps stay on screen; the score, controls and overlay keep their size.
 - ✅ Background Scrolling: A camera follows the player through the level, with a dead zone in which the player moves freely. The background image pans with the camera.
 - ✅ Player Sprite:
   - Layered asset-pack sprite sheets (skin, hair, clothing).
@@ -22,7 +23,7 @@ A simple sidescroller game rendered on an HTML canvas. The player runs, jumps an
   - Gravity pulls the player down, with ground collision detection.
 - ✅ Asset Loading: Game waits for all images to load before starting. Sounds load in the background and never delay the game.
 - ✅ Framerate-independent game loop: Delta time is normalised to 60fps (dt=1.0 at 60fps). All movement, physics, and projectile systems scale by dt so behaviour is consistent at any refresh rate. Delta is capped at 100ms to prevent large position jumps after tab backgrounding.
-- ✅ Touch/Mobile Controls: On-screen joystick and fire button. Touch areas match the drawn controls, only new touches fire, and releasing the joystick stops the player.
+- ✅ Touch/Mobile Controls: On-screen joystick and fire button. Touch areas match the drawn controls, the level is drawn over them so they never hide the player, only new touches fire, and releasing the joystick stops the player.
 - ✅ Player Animation: Idle, walk, jump, fall, attack and death animations from sprite sheets.
 - ✅ Collision Detection: Collisions with platforms, obstacles, and other entities.
 - ✅ Health & Damage: Walkers, the boss and spikes hurt the player on contact, followed by 1 second of invulnerability (i-frames) with a blinking sprite. Projectiles hurt walkers and the boss. Health bars float above the player, walkers and the boss.
@@ -38,7 +39,6 @@ A simple sidescroller game rendered on an HTML canvas. The player runs, jumps an
 
 ### Not Done 🙅‍♂️
 - 🙅‍♂️ Power-ups: Speed and damage pickups with a time limit, as proposed in `level-design-research.md`.
-- 🙅‍♂️ Resize Repositioning: Recompute entity positions on window resize or rotation so sprites stay at correct ground level and within canvas bounds. `WORLD.groundY` is set once at page load, so restarting does not help.
 - 🙅‍♂️ Performance Optimization: Optimize rendering and asset management for smooth gameplay.
 
 ---
@@ -56,7 +56,6 @@ A simple sidescroller game rendered on an HTML canvas. The player runs, jumps an
 ### Medium Priority (architecture)
 - **Global stores limit testability**: ECS stores are module-level singletons. Systems import them directly, making unit tests dependent on shared mutable state. The short-term `resetStores()` utility in `ecs/stores.ts` is in place, used by tests in `beforeEach` and by `restartGame`. The long-term fix — still pending — is a `World` class that owns all stores and the entity counter, with systems accepting a `World` argument. Tests would construct a fresh `World` per test and `entitiesWith` would become `world.query(...)`.
 - **`validateLevel` validates rather than parses**: it checks a handful of fields then casts via `asserts data is LevelData`, but the runtime checks don't match the type — `playerSpawn.x/y` are unchecked, `entities` is not verified to be an array, individual entity fields are unverified, and unknown `type` values pass through silently to blow up later in `spawnLevel`. A proper parser would construct `LevelData` field-by-field and reject anything malformed at the boundary.
-- **Level loader y-coordinates are resolved too late**: `loadLevel` returns `LevelData` where `entity.y` is still a ground-relative JSON offset. The conversion (`WORLD.groundY + entity.y`) happens inside `spawnLevel`, so the `LevelData` type cannot distinguish unresolved offsets from world positions. Every spawn helper must remember to apply the offset manually — a future entity type could easily skip it. The fix is to resolve positions inside the parser and return a `ParsedLevel` type with world-absolute coordinates, keeping the ground-relative convention entirely inside `loadLevel`.
 
 ### Low Priority (flexibility)
 - **`PatrolAI.direction` is cardinal-only**: the `Direction` union (`"left" | "right" | "up" | "down"`) is readable but locks patrol to 4 directions. If diagonal or arbitrary-angle patrol is ever needed, switch to a unit vector `{ x: number, y: number }` — loses some readability at the JSON boundary but generalises cleanly.
