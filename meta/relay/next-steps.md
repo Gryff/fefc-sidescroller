@@ -24,7 +24,7 @@ Make the game fair, playable on a phone, and more than one level long. Working o
 | # | Task | Status |
 |---|---|---|
 | 1 | Make the first spike fair | done |
-| 2 | Crisp sprites | todo |
+| 2 | Crisp sprites | done |
 | 3 | Resize and rotation | todo |
 | 4 | Level parser | todo |
 | 5 | `World` class | todo |
@@ -72,6 +72,8 @@ Fresh eyes on the whole diff against `origin/main`, then a full browser playtest
 - The second spike in level 1 (x 1450) cannot be cleared by a running jump from the platform before it (0 of 19): the player must drop to the ground first. Moving the spike or platform would fix it (leg 7).
 - The coins at x 850 and x 1600 can in practice only be taken by turning back, as each floats over a platform just after a spike (leg 1 log).
 - On a short landscape phone (844x390), a jump from a platform takes most of the player off the top of the screen (seen in leg 1; relevant to leg 3).
+- On high-density screens (most phones) the canvas has one pixel per CSS pixel and the browser scales it up smoothly, so everything on it, text included, is still a little soft. Sprites are clearly sharper than before. A sharper canvas means sizing it by `devicePixelRatio` and scaling the drawing and touch maths; leg 3 could do it if it scales the view anyway (leg 2).
+- The background strip has visible seams where its three pictures meet (seen in leg 2, not new).
 
 ## Leg log
 
@@ -92,3 +94,10 @@ Fresh eyes on the whole diff against `origin/main`, then a full browser playtest
 - **Verified:** a bot using real keys (1280x720) and emulated touch (844x390) won from the normal start with no hits and no page errors, enemies included. Looked at the screenshots at the spike, not the end screen. Typecheck, lint (no warnings), tests (239) and build pass. No unit test added, as this is level data.
 - **Not verified:** other frame rates in a browser, real phones. The win was not followed by a loss or restart, as no code changed.
 - **Next runner:** walking off a platform without jumping lands on the first and third spikes, so a bot must also jump near the platform's edge (50 to 105 px before the spike). For new levels, leave at least 75 px clear between a platform's end (plus the player's 20 px half width) and the spike, and 50 px plus 20 px between the spike and the next platform.
+
+### Leg 2: crisp sprites
+- **Changed:** `canvas.ts` turns smoothing off after every resize, and throws a clear error if the canvas element is missing or not a canvas, or if there is no 2D context. `renderer.ts` turns smoothing on for the background and joystick only, inside `save`/`restore`. New `canvas.test.ts` (5 tests). Removed both "To Fix" items from `spec.md` and noted the smoothing rule there.
+- **Decisions:** the background and joystick stay smoothed because, with smoothing off everywhere, roof lines and road markings became stepped and the joystick's edge jagged. Text and shapes are not affected by this setting. No CSS `image-rendering: pixelated`: it would make text and background jagged on phones.
+- **Verified:** compared screenshots before, with smoothing off everywhere, and after, at 1280x720 and emulated touch at 844x390 and 390x844 (3x density), at the first spike. The background and joystick look as before; player and spikes are crisp. The setting stays off after a resize or rotation. Looked at the player facing left, a shot and GAME OVER on desktop, and GAME OVER on touch. Both error messages appear in the browser. No page errors. Removing any of the smoothing or error lines makes a test fail. Typecheck, lint (no warnings), tests (244) and build pass.
+- **Not verified:** the boss's sprite and the win screen up close, other browsers, real phones.
+- **Next runner:** any code that sets the canvas size resets the whole context, so set smoothing (and any scale) again right after, in `resizeCanvas`. Scale the view by whole numbers if possible: other factors give uneven sprite pixels. After rotating from 390x844 to 844x390 the player is off the bottom of the screen, which is your leg.

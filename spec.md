@@ -9,7 +9,7 @@ A simple sidescroller game rendered on an HTML canvas. The player runs, jumps an
 ## Features
 
 ### Done ✅
-- ✅ Canvas Rendering: All game visuals are drawn to an HTML canvas, sized to the window.
+- ✅ Canvas Rendering: All game visuals are drawn to an HTML canvas, sized to the window. Sprites are drawn without smoothing, so their pixels stay crisp; the background and joystick are smoothed.
 - ✅ Background Scrolling: A camera follows the player through the level, with a dead zone in which the player moves freely. The background image pans with the camera.
 - ✅ Player Sprite:
   - Layered asset-pack sprite sheets (skin, hair, clothing).
@@ -65,16 +65,12 @@ A simple sidescroller game rendered on an HTML canvas. The player runs, jumps an
 ### Low Priority (animation)
 - **Sprite animation doesn't catch up after lag spikes**: `updateSpriteAnimation` subtracts one `frameDuration` per tick, so a large delta only advances one frame. The animation temporarily slows down instead of skipping ahead. Cosmetic-only impact.
 
-### Low Priority (rendering)
-- **Sprites are drawn smoothed**: `createCanvas` turns image smoothing off, but setting the canvas size resets it. Set it again after every resize.
-
 ### Low Priority (gameplay)
 - **Controls are not shown to the player**: nothing on screen mentions the movement keys, Space or M.
 - **Health pickup on the tick the player dies** would refill the bar behind "GAME OVER". Cannot happen in level 1, where the only health pickup is far from anything harmful.
 
 ### Low Priority (code quality)
 - **`applyJoystickInput` in wrong module**: `input/touch.ts` contains both one-time setup (`setupTouchInput`) and per-frame logic (`applyJoystickInput`). The per-frame function belongs closer to the game loop, not in the setup module.
-- **Unsafe DOM casts in `canvas.ts`**: `getElementById` and `getContext("2d")` are cast with `as` and no null check — throws at runtime with no useful error if the element is missing.
 - **`BACKGROUND.sourceWidthDivisor`** is an implementation detail, not an intent. Rename to something like `BACKGROUND_STRIP_COUNT`.
 
 ---

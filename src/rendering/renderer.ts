@@ -87,7 +87,8 @@ export function render(
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  // Background — parallax driven by camera position
+  // Background — parallax driven by camera position. Smoothed, as it is not
+  // pixel art and is scaled by uneven amounts to fit the window.
   if (assets.backgroundImage.complete) {
     const sourceWidth = assets.backgroundImage.width / BACKGROUND.sourceWidthDivisor;
     const maxSourceOffset = assets.backgroundImage.width - sourceWidth;
@@ -95,6 +96,8 @@ export function render(
     const backgroundSourceX = maxCameraX > 0
       ? (state.camera.x / maxCameraX) * maxSourceOffset
       : 0;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
     ctx.drawImage(
       assets.backgroundImage,
       backgroundSourceX,
@@ -106,6 +109,7 @@ export function render(
       canvas.width,
       canvas.height,
     );
+    ctx.restore();
   }
 
   // Entities
@@ -214,8 +218,10 @@ export function render(
   ctx.fillText(scoreText, 16, 16);
   ctx.restore();
 
-  // Joystick UI
+  // Joystick UI. Smoothed, or its round edge is jagged.
   if (isTouchDevice && assets.joystickImage.complete) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
     ctx.globalAlpha = JOYSTICK.opacity;
     ctx.drawImage(
       assets.joystickImage,
@@ -224,7 +230,7 @@ export function render(
       JOYSTICK.size,
       JOYSTICK.size,
     );
-    ctx.globalAlpha = 1.0;
+    ctx.restore();
   }
 
   // Fire button UI
