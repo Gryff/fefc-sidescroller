@@ -1,6 +1,6 @@
 import { entitiesWith } from "../ecs/query";
 import { input } from "../ecs/stores";
-import { isGameOver } from "../game-state";
+import { isGameOver } from "../game-phase";
 import type { GameState } from "../types";
 
 // Repeats are ignored so that a key held since before the end can't restart.

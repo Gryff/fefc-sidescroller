@@ -155,7 +155,7 @@ Volumes were balanced by measurement, not by ear.
 - **`src/systems/physics.ts`**: `updatePhysics` returns `{ playerJumped: boolean }`.
 - **`src/systems/health-damage.ts`**: also return `enemyHit`, `bossHit` and `playerHit`. Read `bossTag` before `destroyEntity`. `playerHit` is true only when health is lost, not during i-frames.
 - **`src/systems/pickups.ts`**: also return `coinCollected` and `healthCollected`. Do not infer a coin from `scoreDelta`.
-- **`src/game-loop.ts`**: play sounds from those results, and call `audio.playMusic(outcome)` next to `endGame` (track names match the outcomes). Call `updateLanding` after `resolveWorldGround`.
+- **`src/game-loop.ts`**: play sounds from those results, and call `audio.playMusic(outcome)` next to `endGame` (track names match the outcomes). `updateMovement` in `src/systems/movement.ts` calls `updateLanding` after `resolveWorldGround`.
 - **`src/main.ts`**:
   - Call `loadAssets()`, then `createAudio()`, `playMusic("level")` and `setupAudioControls`, then set up the input. By then every image has loaded, so slow sounds cannot hold it up, and `onFire` can never run before `audio` exists.
   - `onFire` also plays `shoot`.

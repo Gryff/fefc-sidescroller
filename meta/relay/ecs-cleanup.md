@@ -22,7 +22,7 @@ Move behaviour that PR 29 put in result flags, `GameState` and the game loop int
 | # | Task | Status |
 |---|---|---|
 | 1 | Boss uses the shared sprite animation | done, awaiting lead review |
-| 2 | Phase rules and movement step | todo |
+| 2 | Phase rules and movement step | done, awaiting lead review |
 | 3 | Typed events, and firing as an input intent | todo |
 | 4 | `airborne` component | todo |
 | 5 | Independent review and real-browser playtest | todo |
@@ -62,3 +62,11 @@ Fresh eyes on the whole diff against `origin/main`, then a real browser playtest
 - **Tests:** `boss-animation.test.ts` now runs `createBoss` and `createWalker` through the real `createAnimatedSprite` and `updateSpriteAnimation`; only `Image` is stubbed. Walkers animate in the same system, so "unaffected" now means they keep their own 100 ms pace, with the boss alive or destroyed. Added a 4-frame boss. Removed the two `state.boss` lines from `game-state.test.ts`, as the field is gone.
 - **Verified:** typecheck, lint, tests and build pass (213 tests, only the baseline lint warning). Each boss test failed under at least one temporary mutation (fixed `frameCount`, no loop, 600 ms, wrong walker animation). Not checked in a browser.
 - **Next runner:** the `Image` stub in `boss-animation.test.ts` is a simple way to test real entity creation. `game-loop.test.ts` spawns entities by hand without sprites, so it does not cover animation.
+
+### Leg 2: phase rules and movement step
+- **Changed:** new `src/game-phase.ts` (`isGameOver`, `resolveOutcome`). New `src/systems/movement.ts`: `updateMovement(player, delta)` runs physics, platforms, world ground and landing, and returns `{ playerJumped, playerLanded }`. The loop and `landing.test.ts` both use it. Only `applyJoystickInput` is gated on `playing`; `endGame` just sets the phase, clears `input` and starts the death animation. Corrected one line in `audio.md`.
+- **Decisions:** `update()` keeps the outcome and calls `endGame` and `playMusic` as its last step, so the phase is constant for all other steps. It has to come after `updatePlayerAnimation`, which would otherwise replace the death animation. `TARGET_FRAME_MS` moved to `movement.ts`, its only user.
+- **Tiny timing changes:** a player who was running on the ending tick shows the walk animation for that one frame and stops on the next tick. The death animation starts one tick later, from frame 0.
+- **Tests:** `resolveOutcome` cases moved to `game-phase.test.ts`. The `isMoving` and `velocity.x` assertions moved from the `endGame` tests to `game-loop.test.ts`, which now checks after both a win and a loss: a runner stops, a held joystick is ignored, a player in mid-air falls, and the right animation stays.
+- **Verified:** typecheck, lint, tests and build pass (221 tests, only the baseline lint warning). Six temporary mutations each failed at least one test: input gated, joystick ungated, input not cleared, animation overriding death, no movement after the end, wrong movement order. Not checked in a browser.
+- **Next runner:** `outcome` is set in the `if (playing)` block and applied at the end of `update()`; derive it from events there. The firing step belongs next to `updatePlayerInput`. `endGame` and restart replace or drop the whole `input` object, so a pending `fire` goes with it if the cleared object sets `fire: false`. In `game-loop.test.ts`, `gameCtx` can now be changed per test.

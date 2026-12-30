@@ -18,8 +18,7 @@ import {
 } from "../ecs/stores";
 import { createGameState } from "../game-state";
 import { updateLanding } from "../systems/landing";
-import { resolveWorldGround, updatePhysics } from "../systems/physics";
-import { updatePlatformCollision } from "../systems/platform-collision";
+import { updateMovement } from "../systems/movement";
 import type { PlayerState } from "../types";
 
 const FRAME_MS = 1000 / 60;
@@ -33,12 +32,8 @@ const ON_PLATFORM = PLATFORM_Y - PLATFORM_HEIGHT / 2 - height / 2 - offsetY;
 let player: PlayerState;
 let playerId: number;
 
-// One tick of the movement systems, in game-loop order.
 function tick(delta = FRAME_MS): boolean {
-  updatePhysics(delta / FRAME_MS);
-  updatePlatformCollision();
-  resolveWorldGround();
-  return updateLanding(player, delta);
+  return updateMovement(player, delta).playerLanded;
 }
 
 function countLandings(ticks: number): number {

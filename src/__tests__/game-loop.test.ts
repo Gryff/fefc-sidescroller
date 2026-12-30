@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GameAudio, MusicName, SfxName } from "../audio";
-import { COLLISION_LAYER, COLLISION_MASK, WORLD } from "../config";
+import {
+  CHARACTER_ANIMATIONS,
+  COLLISION_LAYER,
+  COLLISION_MASK,
+  WORLD,
+} from "../config";
 import {
   bossTag,
   collider,
@@ -15,6 +20,7 @@ import {
   projectile,
   projectilePool,
   resetStores,
+  sprite,
   velocity,
 } from "../ecs/stores";
 import { startGameLoop } from "../game-loop";
@@ -28,6 +34,7 @@ const PLAYER_X = 100;
 const FAR_X = 600;
 
 let state: GameState;
+let gameCtx: GameContext;
 let playerId: number;
 const playSfx = vi.fn<(name: SfxName) => void>();
 const playMusic = vi.fn<(name: MusicName) => void>();
@@ -81,15 +88,12 @@ beforeEach(() => {
   state = createGameState();
   playSfx.mockClear();
   playMusic.mockClear();
-  startGameLoop(
-    {
-      canvas: { width: 1280, height: 720 },
-      isTouchDevice: false,
-      audio: { playSfx, playMusic } as unknown as GameAudio,
-    } as unknown as GameContext,
-    state,
-    {} as GameAssets,
-  );
+  gameCtx = {
+    canvas: { width: 1280, height: 720 },
+    isTouchDevice: false,
+    audio: { playSfx, playMusic } as unknown as GameAudio,
+  } as unknown as GameContext;
+  startGameLoop(gameCtx, state, {} as GameAssets);
   tick(); // the first tick has a zero delta
 });
 
@@ -157,5 +161,84 @@ describe("game loop sounds", () => {
     state.phase = "restarting";
     tick(5);
     expect(sounds()).toEqual([]);
+  });
+});
+
+describe.each([
+  ["won", "idle"],
+  ["lost", "death"],
+] as const)("game loop after the game is %s", (outcome, animation) => {
+  function endByPlay(): void {
+    if (outcome === "won") {
+      bossTag[spawnShotEnemy(1)] = true;
+    } else {
+      health[playerId].current = 1;
+      const spikeId = spawn("OBSTACLE", 0);
+      position[spikeId] = { ...position[playerId] };
+      damage[spikeId] = { amount: 1 };
+    }
+    tick();
+    expect(state.phase).toBe(outcome);
+  }
+
+  function expectStopped(): void {
+    const { x } = position[playerId];
+    tick(10);
+    expect(position[playerId].x).toBe(x);
+    expect(velocity[playerId].x).toBe(0);
+    expect(state.player.isMoving).toBe(false);
+  }
+
+  it("stops a player who was running", () => {
+    input[playerId].right = true;
+    tick();
+    expect(velocity[playerId].x).toBeGreaterThan(0);
+    expect(state.player.isMoving).toBe(true);
+
+    endByPlay();
+    expectStopped();
+  });
+
+  it("ignores a joystick that is still held", () => {
+    gameCtx.isTouchDevice = true;
+    state.joystick.active = true;
+    state.joystick.dir.right = true;
+    tick();
+    expect(velocity[playerId].x).toBeGreaterThan(0);
+
+    endByPlay();
+    expectStopped();
+  });
+
+  it("lets a player in mid-air fall to the ground", () => {
+    input[playerId].up = true;
+    tick(5);
+    endByPlay();
+    const { y } = velocity[playerId];
+    expect(y).toBeLessThan(0);
+
+    tick(120);
+    expect(position[playerId].y).toBe(WORLD.groundY);
+  });
+
+  it(`keeps the ${animation} animation`, () => {
+    sprite[playerId] = {
+      image: {} as HTMLImageElement,
+      width: 80,
+      height: 64,
+      frameCount: 5,
+      currentFrame: 0,
+      animations: CHARACTER_ANIMATIONS,
+      currentAnimation: "idle",
+    };
+    input[playerId].right = true;
+    tick();
+    expect(sprite[playerId].currentAnimation).toBe("walk");
+
+    endByPlay();
+    tick();
+    expect(sprite[playerId].currentAnimation).toBe(animation);
+    tick(120);
+    expect(sprite[playerId].currentAnimation).toBe(animation);
   });
 });

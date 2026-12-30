@@ -1,7 +1,7 @@
 import { FIRE_BUTTON, JOYSTICK } from "../config";
 import { entitiesWith } from "../ecs/query";
 import { input } from "../ecs/stores";
-import { isGameOver } from "../game-state";
+import { isGameOver } from "../game-phase";
 import { isInRect, overlayLayout } from "../rendering/overlay";
 import type { GameState, JoystickState } from "../types";
 
