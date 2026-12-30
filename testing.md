@@ -1,0 +1,81 @@
+# Playtesting in a browser
+
+Notes for playing the real game with Playwright. Unit tests (`npm test`) do not cover level design, or most of the event wiring and phase gating.
+
+## Setup
+
+Run the dev server on its own port, and stop it afterwards. Starting Vite directly means the saved PID is the server itself (`npx vite &` leaves a child running).
+
+```sh
+node node_modules/vite/bin/vite.js --port 5260 --strictPort & echo $! > /tmp/vite.pid
+# ...
+kill $(cat /tmp/vite.pid)
+```
+
+In Claude Code cloud sessions, Playwright and Chromium are already installed: `require('playwright')` works from any directory.
+
+## Reading the game state
+
+On the dev server (not the production build), a page can import the live ECS stores. Read them to decide what to do and to check results; use real key and touch events to play.
+
+```js
+const state = () => page.evaluate(async () => {
+  const s = await import("/src/ecs/stores.ts");
+  const at = (id) => ({ ...s.position[id], hp: s.health[id]?.current });
+  const all = (store) => Object.keys(store).map(at);
+  const [player] = Object.keys(s.playerTag);
+  return {
+    me: at(player),
+    onGround: player in s.grounded,
+    anim: s.sprite[player].currentAnimation,
+    boss: all(s.bossTag)[0], // undefined once killed
+    walkers: all(s.patrolAI),
+    spikes: all(s.obstacleTag),
+    pickups: all(s.pickupTag),
+  };
+});
+```
+
+Score and phase are not in the stores. Check them in a screenshot.
+
+## A bot that wins level 1
+
+Poll about every 12 ms while holding right. This wins in about 20 s.
+
+- **Spikes:** jump when one is 45 to 64 px ahead. Never stop within 100 px of one: standing on it costs a hit per second.
+- **Pickups:** jump when one is 100 to 150 px ahead.
+- **Enemies:** fire every 220 ms when one is within 450 px. Stop 260 px away, but only on the ground, at the enemy's height. From the last platform, shots pass over the boss.
+- **Always set a time limit**, about 30 s, so a stuck bot ends quickly.
+- Holding right and nothing else dies in about 11 s: a quick way to reach GAME OVER.
+
+## Touch
+
+Use a context with `hasTouch` and `isMobile`, and send events with CDP `Input.dispatchTouchEvent`.
+
+- **Lifting one of two fingers:** send `touchMove` with only the finger that stays. `touchEnd` lifts them all, which looks like a stuck joystick.
+- **Coordinates:** the canvas has a margin and border. Add `getBoundingClientRect()` plus `clientLeft` and `clientTop` to canvas positions.
+
+## Trying a level change without editing files
+
+```js
+await page.route("**/levels/level-1.json", async (route) => {
+  const level = await (await route.fetch()).json();
+  level.entities.find((e) => e.type === "obstacle").x = 680;
+  await route.fulfill({ json: level });
+});
+```
+
+To measure how hard a jump is, repeat it from start points 3 px apart (one frame of running at 60 fps). Read the position in a `requestAnimationFrame` loop inside the page, which is more precise than polling from Playwright. Four pages at once worked well.
+
+## Sound
+
+- To log what plays, wrap `AudioBufferSourceNode.prototype.start` in `addInitScript`.
+- `page.evaluate` counts as a user gesture and unlocks audio. See the browser checklist in `audio.md` before testing autoplay.
+- Chrome's "AudioContext was not allowed to start" warning before the first key press is expected.
+
+## Keeping it quick
+
+- Run desktop and touch at the same time, as separate processes.
+- Check bot behaviour before blaming the game. Both stalls and one early death in the first session were bot mistakes.
+
+`meta/plans/game-states.md` and `audio.md` have full browser checklists.

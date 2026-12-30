@@ -53,6 +53,9 @@ A simple sidescroller game rendered on an HTML canvas. The player runs, jumps an
 
 ## To Fix
 
+### Medium Priority (level design)
+- **First spike in level 1 is almost impossible to jump**: the platform at x 850 starts just after the spike at x 720, so a slightly early jump hits the platform's side and drops the player onto the spike. When running at it, only 1 of 7 start points 3 px apart cleared it, and four jumps from the first platform all failed. The other two spikes are fine. Likely fix: move it to x 680 in `public/levels/level-1.json`, which cleared 3 of 6 start points 6 px apart (tried in the browser only). See `testing.md` for how to measure it.
+
 ### Medium Priority (architecture)
 - **Global stores limit testability**: ECS stores are module-level singletons. Systems import them directly, making unit tests dependent on shared mutable state. The short-term `resetStores()` utility in `ecs/stores.ts` is in place, used by tests in `beforeEach` and by `restartGame`. The long-term fix — still pending — is a `World` class that owns all stores and the entity counter, with systems accepting a `World` argument. Tests would construct a fresh `World` per test and `entitiesWith` would become `world.query(...)`.
 - **`validateLevel` validates rather than parses**: it checks a handful of fields then casts via `asserts data is LevelData`, but the runtime checks don't match the type — `playerSpawn.x/y` are unchecked, `entities` is not verified to be an array, individual entity fields are unverified, and unknown `type` values pass through silently to blow up later in `spawnLevel`. A proper parser would construct `LevelData` field-by-field and reject anything malformed at the boundary.
