@@ -64,7 +64,7 @@ What the loader accepts today, with one example of each entity type. The types a
   "playerSpawn": { "x": 120, "y": 0 },
   "entities": [
     { "type": "platform", "x": 500, "y": -70, "width": 200, "height": 24 },
-    { "type": "obstacle", "subtype": "spikes", "x": 720, "y": 0, "damage": 1 },
+    { "type": "obstacle", "subtype": "spikes", "x": 695, "y": 0, "damage": 1 },
     { "type": "pickup", "subtype": "coin", "x": 500, "y": -120, "value": 10 },
     { "type": "pickup", "subtype": "health", "x": 2450, "y": -135, "value": 2 },
     {

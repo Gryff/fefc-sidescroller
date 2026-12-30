@@ -1,0 +1,94 @@
+# Relay baton: next steps
+
+Follow-up to `ecs-cleanup.md` (PR 30). One agent holds this at a time. Read it all before starting; update it before handing back.
+
+## Goal
+Make the game fair, playable on a phone, and more than one level long. Working order: fix what a player hits first, then prepare the code for more levels, then add content.
+
+## Rules
+- Stay inside your leg. Log other finds under "Open issues" instead of fixing them.
+- Do not commit, push, switch branches or touch git history. The lead agent reviews and commits. Do not start subagents. Do not ask the user questions: choose the simplest sensible option and log it under "Decisions".
+- Before handing back, typecheck, lint, tests and build all pass with no lint warnings (baseline: 239 tests). They are independent, so run them at the same time and read each exit code:
+  `npm run typecheck & npm run lint & npm test & npx vite build --outDir "$(mktemp -d)" & wait` (`wait` hides exit codes, so read the output)
+- Check anything a player can see or feel in a real browser with `.claude/skills/playtest/SKILL.md`, on desktop and emulated touch. Look at the screenshots.
+- Keep slow work short without skipping any check: run independent parts (desktop and touch, separate scenarios) at the same time, a few at once so the machine is not overloaded. Scripts should finish in about a minute, unless a reliable answer needs longer.
+- Never weaken or delete a test to get green. When an API goes away, move its behavioural assertions to the replacement. Prove that new tests can fail.
+- No new dependencies. Match the existing style; prefer the simplest thing.
+- Update docs that describe current behaviour (`spec.md`, `audio.md`, `level-design-research.md`, the playtest skill) if your change makes them wrong, and remove "To Fix" items you fixed. `meta/plans/*` and the older relay files are history: leave them.
+- Stop only processes you started, by PID. Scratch files stay out of the repo. Before deleting something you did not create, look at what it holds.
+- Report honestly: say what you did not verify.
+- Append a short leg entry: changed, decisions and why, how verified, advice for the next runner. Set your row's status to `ready for lead`.
+
+## Legs
+
+| # | Task | Status |
+|---|---|---|
+| 1 | Make the first spike fair | done |
+| 2 | Crisp sprites | todo |
+| 3 | Resize and rotation | todo |
+| 4 | Level parser | todo |
+| 5 | `World` class | todo |
+| 6 | Start menu, pause, controls shown | todo |
+| 7 | Level progression and level 2 | todo |
+| 8 | Speed and damage power-ups | todo |
+| 9 | Saved high score | todo |
+| 10 | Independent review and full playtest | todo |
+
+### Leg 1: first spike
+The spike at x 720 in level 1 is nearly impossible to clear, because of the platform at x 850 (see "To Fix" in `spec.md`). Moving it to x 680 cleared only 3 of 6 starts. Measure several layouts, moving the spike or the platform, with starts 3 px apart, from the ground and from the first platform. Pick one about as forgiving as the other two spikes, measured the same way. Coins must stay reachable. Record the numbers.
+
+### Leg 2: crisp sprites
+Setting the canvas size turns image smoothing back on. Turn it off after every resize. Check that sprites look crisp and nothing (background, joystick, text) looks worse; if something does, smooth only that. Also give `canvas.ts` clear errors in place of its unsafe DOM casts.
+
+### Leg 3: resize and rotation
+`WORLD.groundY` is set once at page load. After a resize or rotation, everything must sit at the right height, with the camera in range, on-screen controls and overlay in place, and nobody falling through a floor or being hurt by the change. Include entities in mid-air, vertical patrol origins, projectiles, and resizing during a restart or after the end. Consider keeping the simulation in ground-relative coordinates and applying the ground offset only when drawing, if that is simpler than shifting every entity. Check short landscape phones (568x320): a jump from a platform must stay mostly on screen (at 844x390 it leaves the top today), for example by scaling the view or a smaller ground offset, without changing jump physics.
+
+### Leg 4: level parser
+Replace `validateLevel` with a parser that builds `LevelData` field by field and rejects anything malformed, with an error naming the file's bad field (for example `entities[3].patrol.speed`). Resolve y positions there if leg 3 still needs resolving, so no spawn helper has to. A test must parse every file in `public/levels`. Give vertical walkers the `flying` tag, as they still get gravity.
+
+### Leg 5: `World` class
+A `World` owns all component stores and the entity counter; systems take a `World`; `entitiesWith` becomes `world.query(...)`. Tests build a fresh one, and no module-level game state is left in the stores. Restart should build the new level in a new `World` before dropping the old one, so a failed restart loses nothing. No change a player can notice. The playtest skill reads the stores by importing them: give it an equally easy way that is not in production builds, and update it.
+
+### Leg 6: menu, pause, controls
+- A start screen before the first level showing the title and controls (keys on desktop, touch hints on touch), started by key or tap. Audio must still unlock on that gesture.
+- Pause with P or Escape and an on-screen button on touch; pause automatically when the page is hidden or loses focus. While paused, nothing moves, timers do not run, held input is dropped and music is suspended. Resuming must not jump.
+- Mention M for sound. Everything fits at 320x568 and 568x320 and covers no existing control.
+
+### Leg 7: levels
+Winning a level with another after it offers the next one; score carries over; winning the last one is the final win. Restart after a loss restarts the current level with the score it was entered with. Player health is full at each level start. Add `level-2.json`: longer or harder than level 1, using only existing entity types and art, with every jump measured as fair and a bot that finishes it. A failed level load must leave a way to retry. Update the playtest skill for both levels.
+
+### Leg 8: power-ups
+`speed` and `damage` pickups with a time limit, as in `level-design-research.md`. Components plus a small system for expiry; taking a second one refreshes the time and does not stack. Timers stop while paused and clear on restart and level change. The player must be able to tell the kinds apart and see one is active; draw simple shapes or tints rather than adding art files. Place them in the levels, and re-check that jumps are fair at boosted speed.
+
+### Leg 9: high score
+Keep the best score in `localStorage`, which may throw or hold junk (see how `audio.ts` treats it). Show it on the start and end screens, and say when it is beaten. Decide whether losing counts, and log it.
+
+### Leg 10: review
+Fresh eyes on the whole diff against `origin/main`, then a full browser playtest: both levels, win, loss, restart, pause, rotation, power-ups, high score, desktop and touch, plus the production build. Fix what you find, small and in scope. Check that `spec.md` matches the game.
+
+## Open issues
+- A turn and a shot pressed between the same two ticks fire in the old direction (from `ecs-cleanup.md`).
+- Nobody has listened to the audio, or tried a real phone, Safari or Firefox. Only the user can.
+- The second spike in level 1 (x 1450) cannot be cleared by a running jump from the platform before it (0 of 19): the player must drop to the ground first. Moving the spike or platform would fix it (leg 7).
+- The coins at x 850 and x 1600 can in practice only be taken by turning back, as each floats over a platform just after a spike (leg 1 log).
+- On a short landscape phone (844x390), a jump from a platform takes most of the player off the top of the screen (seen in leg 1; relevant to leg 3).
+
+## Leg log
+
+### Leg 1: first spike
+- **Changed:** the first spike in `level-1.json` moved from x 720 to x 695. Nothing else in the level moved. Updated the example in `level-design-research.md` and removed the "To Fix" item from `spec.md`.
+- **Measured in the browser** (60 fps, enemies removed, running right, takeoff points 3 px apart; the ground range is 109 to 46 px before the spike, the platform range is the last 55 px of the platform before it):
+
+  | Spike | Ground | Platform |
+  |---|---|---|
+  | first, x 720 (before) | 0/22 | 1/19 |
+  | first, x 695 (now) | 8/22 | 13/19 |
+  | second, x 1450 | 9/22 | 0/19 |
+  | third, x 2200 | 9/22 | 11/19 |
+
+- **Layouts compared** in a script running the real systems at a steady 60 fps, takeoff points 0.25 px apart. Width of the takeoff zone that clears, ground / platform: x 720 2.75 / 4.5 px; x 680 19 / 52; x 690 29 / 42; **x 695 29.25 / 37**; x 700 29.25 / 32; second spike 29.25 / 0; third 29.25 / 32. With x 695, frame times varied by 10% gave 28 / 36. Moving the platform to x 860 or 870 gave no wider ground zone.
+- **Decisions:** x 695, not 700: at 700 a player stopped by the platform's side touches the spike's edge with no gap; 695 leaves 5 px. Below about 694 the ground zone shrinks, as early jumps hit the first platform from below. The platform stayed because moving it 10 px right makes it unreachable from the first platform.
+- **Coin at x 850:** still reachable, but in practice by turning back: a jump leftwards from the ground beyond the platform took it from 24 of 37 takeoff points. The coin at x 1600 has the same pattern (26 of 37). No rightward ground jump takes either. Before, 1 of 37 took the x 850 coin, by jumping over the spike onto the platform. From the first platform it needs a takeoff within the last 4 px (script only, same as before).
+- **Verified:** a bot using real keys (1280x720) and emulated touch (844x390) won from the normal start with no hits and no page errors, enemies included. Looked at the screenshots at the spike, not the end screen. Typecheck, lint (no warnings), tests (239) and build pass. No unit test added, as this is level data.
+- **Not verified:** other frame rates in a browser, real phones. The win was not followed by a loss or restart, as no code changed.
+- **Next runner:** walking off a platform without jumping lands on the first and third spikes, so a bot must also jump near the platform's edge (50 to 105 px before the spike). For new levels, leave at least 75 px clear between a platform's end (plus the player's 20 px half width) and the spike, and 50 px plus 20 px between the spike and the next platform.
