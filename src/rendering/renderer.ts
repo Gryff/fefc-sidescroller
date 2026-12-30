@@ -6,10 +6,11 @@ import {
   HEALTH_BAR,
   INVULNERABILITY,
   JOYSTICK,
+  PAUSE_BUTTON,
 } from "../config";
 import type { World } from "../ecs/world";
 import type { GameAssets, GameContext, GameState } from "../types";
-import { drawOverlay } from "./overlay";
+import { currentScreen, drawOverlay, pauseButtonRect } from "./overlay";
 
 function drawSprite(
   ctx: CanvasRenderingContext2D,
@@ -257,8 +258,23 @@ export function render(
   ctx.fillText(scoreText, 16, 16);
   ctx.restore();
 
-  // Win / lose overlay, on top of everything
-  if (state.outcome) {
-    drawOverlay(gameCtx, state.outcome, state.score);
+  // Pause button
+  if (isTouchDevice) {
+    const { x, y, width, height } = pauseButtonRect(view.width);
+    ctx.save();
+    ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+    ctx.fillRect(x, y, width, height);
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 1, y + 1, width - 2, height - 2);
+    ctx.fillStyle = "#ffffff";
+    const bar = PAUSE_BUTTON.size / 8;
+    ctx.fillRect(x + 2.5 * bar, y + 2 * bar, bar, 4 * bar);
+    ctx.fillRect(x + 4.5 * bar, y + 2 * bar, bar, 4 * bar);
+    ctx.restore();
   }
+
+  // Start, pause, win or lose screen, on top of everything
+  const screen = currentScreen(state, isTouchDevice);
+  if (screen) drawOverlay(gameCtx, screen);
 }

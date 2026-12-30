@@ -34,7 +34,7 @@ export interface GameContext {
 }
 
 export type GameOutcome = "won" | "lost";
-export type GamePhase = "playing" | GameOutcome | "restarting";
+export type GamePhase = "start" | "playing" | "paused" | GameOutcome | "restarting";
 
 export interface GameState {
   world: World;

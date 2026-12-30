@@ -1,7 +1,13 @@
 import { FIRE_BUTTON, JOYSTICK } from "../config";
 import type { World } from "../ecs/world";
-import { isGameOver } from "../game-phase";
-import { isInRect, overlayLayout } from "../rendering/overlay";
+import type { ScreenActions } from "../screen-actions";
+import {
+  currentScreen,
+  isInRect,
+  overlayLayout,
+  pauseButtonRect,
+  type ButtonRect,
+} from "../rendering/overlay";
 import type { View } from "../rendering/view";
 import type { GameState, JoystickState } from "../types";
 
@@ -26,7 +32,7 @@ export function applyJoystickInput(
   input[playerEntityId].up = joystickState.dir.up;
 }
 
-// Client coordinates → view coordinates, allowing for the canvas margin and border.
+// Client coordinates → view coordinates, wherever the canvas is on the page.
 function toViewPoint(
   canvas: HTMLCanvasElement,
   touch: Touch,
@@ -45,23 +51,31 @@ export function setupTouchInput(
   canvas: HTMLCanvasElement,
   view: View,
   state: GameState,
-  onRestart: () => void,
+  actions: ScreenActions,
 ): void {
   // Only new touches (changedTouches) count, not fingers already on the screen.
   canvas.addEventListener("touchstart", (event) => {
-    if (isGameOver(state.phase)) {
-      const { button } = overlayLayout(view.width, view.height);
-      const hit = Array.from(event.changedTouches).some((touch) => {
+    const touched = (rect: ButtonRect): boolean =>
+      Array.from(event.changedTouches).some((touch) => {
         const { x, y } = toViewPoint(canvas, touch);
-        return isInRect(x, y, button);
+        return isInRect(x, y, rect);
       });
-      if (hit) {
+
+    // The finger that presses a screen's button does nothing else: the controls
+    // only take new touches.
+    const screen = currentScreen(state, true);
+    if (screen) {
+      if (touched(overlayLayout(view.width, view.height, screen).button)) {
         event.preventDefault();
-        onRestart();
+        actions.advance();
       }
       return;
     }
-    if (state.phase !== "playing") return;
+    if (touched(pauseButtonRect(view.width))) {
+      event.preventDefault();
+      actions.pause();
+      return;
+    }
 
     for (const touch of Array.from(event.changedTouches)) {
       const { x, y } = toViewPoint(canvas, touch);

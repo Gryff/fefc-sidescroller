@@ -7,10 +7,11 @@ import {
 } from "../config";
 import { World } from "../ecs/world";
 import { startGameLoop } from "../game-loop";
-import { createGameState, restartGame } from "../game-state";
+import { createGameState, pauseGame, restartGame } from "../game-state";
 import { setupKeyboardInput } from "../input/keyboard";
 import { render } from "../rendering/renderer";
 import { computeView } from "../rendering/view";
+import { createScreenActions } from "../screen-actions";
 import type { GameAssets, GameContext, GameState } from "../types";
 
 let world = new World(3200);
@@ -20,6 +21,7 @@ let {
   enemyTag,
   health,
   input,
+  invulnerable,
   pickup,
   position,
   projectile,
@@ -91,6 +93,7 @@ beforeEach(() => {
     enemyTag,
     health,
     input,
+    invulnerable,
     pickup,
     position,
     projectile,
@@ -114,7 +117,7 @@ beforeEach(() => {
     view: computeView(1280, 720),
     isTouchDevice: false,
     projectileSpriteTemplate: { image: { complete: true } },
-    audio: { playSfx, playMusic } as unknown as GameAudio,
+    audio: { playSfx, playMusic, resume: vi.fn(), suspend: vi.fn() } as unknown as GameAudio,
   } as unknown as GameContext;
   startGameLoop(gameCtx, state, {} as GameAssets);
   tick(); // the first tick has a zero delta
@@ -187,12 +190,13 @@ describe("game loop sounds", () => {
   });
 });
 
-describe("game loop while restarting", () => {
-  it("keeps drawing the old level, which stands still", () => {
+describe.each(["start", "paused", "restarting"] as const)("game loop while %s", (phase) => {
+  it("keeps drawing the level, which stands still", () => {
     velocity[playerId].x = 3;
     input[playerId].right = true;
+    invulnerable[playerId] = { remaining: 500 };
     const before = structuredClone(world.stores);
-    state.phase = "restarting";
+    state.phase = phase;
     vi.mocked(render).mockClear();
 
     tick(5);
@@ -205,12 +209,40 @@ describe("game loop while restarting", () => {
     position[playerId].x = 3100;
     tick();
     expect(state.camera.x).toBe(3200 - 1280);
-    state.phase = "restarting";
+    state.phase = phase;
 
     Object.assign(gameCtx.view, computeView(2000, 720));
     tick();
 
     expect(state.camera.x).toBe(3200 - 2000);
+  });
+});
+
+describe("pausing in mid-air", () => {
+  it("continues the same jump, in the same place", () => {
+    const jump = (pauseAt: number): number[] => {
+      position[playerId].y = 0;
+      velocity[playerId].y = 0;
+      tick();
+      input[playerId].up = true;
+      tick();
+      input[playerId].up = false;
+      const path: number[] = [];
+      for (let i = 0; i < 50; i++) {
+        if (i === pauseAt) {
+          pauseGame(state);
+          now += 60_000; // no frames while the page is hidden
+          tick(30);
+          state.phase = "playing";
+        }
+        tick();
+        path.push(position[playerId].y);
+      }
+      return path;
+    };
+    const paused = jump(12);
+    expect(Math.min(...paused)).toBeLessThan(-100);
+    jump(-1).forEach((y, i) => expect(paused[i]).toBeCloseTo(y));
   });
 });
 
@@ -253,7 +285,7 @@ describe("game loop event order", () => {
 });
 
 describe("firing", () => {
-  let press: (code: string, repeat?: boolean) => void;
+  let press: (code: string, repeat?: boolean, key?: string) => void;
   let release: (code: string) => void;
   const shots = () => sounds().filter((name) => name === "shoot").length;
   const projectiles = () =>
@@ -266,8 +298,12 @@ describe("firing", () => {
         handlers[type] = handler;
       },
     });
-    setupKeyboardInput(state, () => {});
-    press = (code, repeat = false) => handlers.keydown({ code, repeat });
+    setupKeyboardInput(
+      state,
+      createScreenActions(state, gameCtx.audio, () => Promise.reject(new Error())),
+    );
+    press = (code, repeat = false, key = "") =>
+      handlers.keydown({ code, repeat, key });
     release = (code) => handlers.keyup({ code });
   });
 
@@ -290,6 +326,50 @@ describe("firing", () => {
     }
     expect(shots()).toBe(5);
     expect(projectiles()).toBe(5);
+  });
+
+  it("starts with Space without firing, however long it is held", () => {
+    state.phase = "start";
+    press("Space");
+    expect(state.phase).toBe("playing");
+    for (let i = 0; i < 5; i++) {
+      press("Space", true);
+      tick(5);
+    }
+    expect(shots()).toBe(0);
+    release("Space");
+    press("Space");
+    tick();
+    expect(shots()).toBe(1);
+  });
+
+  it.each([
+    ["Escape", ""],
+    ["KeyP", "p"],
+    ["Enter", ""],
+  ])("resumes with %s; Space does nothing and held keys are dropped", (code, key) => {
+    press("ArrowRight");
+    press("Space");
+    press("Escape");
+    expect(state.phase).toBe("paused");
+    press("ArrowRight", true);
+    press("Space", true);
+    press("Space");
+    expect(state.phase).toBe("paused");
+
+    press(code, false, key);
+    expect(state.phase).toBe("playing");
+    press(code, true, key); // held: must not pause again
+    press("ArrowRight", true);
+    press("Space", true);
+    tick(5);
+    expect(state.phase).toBe("playing");
+    expect(shots()).toBe(0);
+    expect(position[playerId].x).toBe(PLAYER_X);
+
+    press("ArrowRight");
+    tick(5);
+    expect(position[playerId].x).toBeGreaterThan(PLAYER_X);
   });
 
   it("starts at the player's position, facing as on the last tick", () => {

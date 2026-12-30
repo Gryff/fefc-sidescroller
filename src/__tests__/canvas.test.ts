@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { VIEW } from "../config";
+import { OVERLAY, VIEW } from "../config";
 import { World } from "../ecs/world";
 import { createGameState } from "../game-state";
 import { createCanvas } from "../rendering/canvas";
+import { currentScreen } from "../rendering/overlay";
 import { render } from "../rendering/renderer";
 import { computeView } from "../rendering/view";
 import type { GameAssets, GameContext } from "../types";
@@ -207,6 +208,28 @@ describe("render", () => {
 
     expect(fillText.mock.calls.map(([text]) => text as string)).toContain("YOU WIN!");
     expect(drawn.map(({ image }) => image)).toContain(sprite[player].image);
+  });
+
+  it.each([true, false])("draws every text of a screen, readable, with touch %s", (isTouchDevice) => {
+    const { ctx, view } = createCanvas();
+    const texts: [string, unknown][] = [];
+    Object.assign(ctx, {
+      fillText: (text: string) => texts.push([text, ctx.fillStyle]),
+    });
+    const state = createGameState(world, "paused");
+
+    render({ ctx, view, isTouchDevice } as GameContext, state, assets);
+
+    const screen = currentScreen(state, isTouchDevice);
+    if (!screen) throw new Error("no screen");
+    const { title, titleColor, lines, hint, button } = screen;
+    expect(texts.slice(texts.findIndex(([text]) => text === title))).toEqual([
+      [title, titleColor],
+      ...[...lines, hint, ...(button ? [button] : [])].map((text) => [
+        text,
+        OVERLAY.textColor,
+      ]),
+    ]);
   });
 
   it("keeps the level, controls and touch areas in place after a rotation", () => {

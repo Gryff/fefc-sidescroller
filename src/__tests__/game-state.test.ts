@@ -4,6 +4,7 @@ import { World } from "../ecs/world";
 import {
   createGameState,
   endGame,
+  pauseGame,
   restartGame,
 } from "../game-state";
 import type { GameOutcome, GameState } from "../types";
@@ -103,8 +104,37 @@ describe("endGame", () => {
   });
 });
 
+describe("pauseGame", () => {
+  it("drops everything held, and changes nothing else", () => {
+    const id = spawnPlayer();
+    const state = createGameState(world);
+    state.score = 30;
+    const expected = structuredClone({ ...state, phase: "paused" });
+    input[id] = { left: true, right: true, up: true, fire: true };
+    state.joystick = {
+      touchId: 1,
+      active: true,
+      dir: { left: false, right: true, up: true },
+    };
+    state.fireButton = { touchId: 2, active: true };
+
+    pauseGame(state);
+
+    expect(structuredClone({ ...state })).toEqual(expected);
+  });
+
+  it.each(["start", "paused", "won", "lost", "restarting"] as const)(
+    "does nothing while %s",
+    (phase) => {
+      const state = createGameState(world, phase);
+      pauseGame(state);
+      expect(state.phase).toBe(phase);
+    },
+  );
+});
+
 describe("restartGame", () => {
-  it.each(["playing", "restarting"] as const)("does nothing while %s", async (phase) => {
+  it.each(["start", "playing", "paused", "restarting"] as const)("does nothing while %s", async (phase) => {
     const id = spawnPlayer();
     const state = createGameState(world);
     state.phase = phase;

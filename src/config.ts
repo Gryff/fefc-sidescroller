@@ -140,20 +140,29 @@ export const HEALTH_BAR = {
   borderWidth: 1,
 } as const;
 
-// Win / lose overlay. Text offsets are distances above the screen centre; the
-// restart button (touch devices) starts at the centre line.
+// Touch devices only. Left of the sound button, which is in index.html: 16 px
+// from the right, 88 px wide and also 12 px from the top.
+export const PAUSE_BUTTON = {
+  size: 44,
+  top: 12,
+  right: 112,
+} as const;
+
+// Text screens: start, pause, win and lose. From top to bottom: a title, lines
+// of text, a hint and, on touch devices, a button.
 export const OVERLAY = {
   dimColor: "rgba(0, 0, 0, 0.55)",
-  wonColor: "#ffd84d",
+  titleColor: "#ffd84d",
   lostColor: "#ff4444",
   textColor: "#ffffff",
   titleMaxSize: 48,
   titleWidthRatio: 0.12,
-  titleOffset: 108,
-  scoreSize: 24,
-  scoreOffset: 62,
-  hintSize: 18,
-  hintOffset: 26,
+  titleCharWidth: 0.72, // of the font size: bold capitals, a little generous
+  sideMargin: 16,
+  minTop: 60, // below the score, pause and sound buttons
+  textSize: 18,
+  lineHeight: 24,
+  gap: 10, // after the title and around the hint
   buttonWidth: 200,
   buttonHeight: 56,
   buttonColor: "#2e7d32",

@@ -18,16 +18,11 @@
             }
 
             #app {
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                justify-content: center;
                 min-height: 100vh;
-                /* Without this, the canvas border (or the old canvas width
-                   after a rotation) makes mobile browsers zoom out and report
-                   an inflated window.innerWidth. */
+                /* Without this, the old canvas width after a rotation makes
+                   mobile browsers zoom out and report an inflated
+                   window.innerWidth. */
                 overflow: hidden;
-                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             }
 
             h1 {
@@ -43,19 +38,18 @@
             }
 
             canvas {
-                border: 3px solid #333;
-                border-radius: 8px;
-                box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
-                margin-top: 20px;
-                /* background-color: #87ceeb; */
+                display: block;
             }
 
             #soundButton {
                 position: fixed;
-                top: 32px;
+                /* PAUSE_BUTTON in src/config.ts sits left of this. */
+                top: 12px;
                 right: 16px;
-                min-height: 44px;
-                padding: 0 12px;
+                box-sizing: border-box;
+                width: 88px;
+                height: 44px;
+                padding: 0;
                 border: 2px solid #ffffff;
                 border-radius: 8px;
                 background: rgba(0, 0, 0, 0.55);

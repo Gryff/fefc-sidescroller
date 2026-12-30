@@ -1,9 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FIRE_BUTTON, JOYSTICK } from "../config";
 import { World } from "../ecs/world";
-import { createGameState } from "../game-state";
+import { createGameState, pauseGame } from "../game-state";
 import { applyJoystickInput, setupTouchInput } from "../input/touch";
-import { overlayLayout } from "../rendering/overlay";
+import {
+  currentScreen,
+  overlayLayout,
+  pauseButtonRect,
+} from "../rendering/overlay";
 import { computeView, type View } from "../rendering/view";
 import type { GameState } from "../types";
 
@@ -38,7 +42,7 @@ let state: GameState;
 let send: (type: string, changed: Finger[], all?: Finger[]) => void;
 let player: number;
 let view: View;
-const onRestart = vi.fn();
+const actions = { advance: vi.fn(), pause: vi.fn() };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -66,7 +70,7 @@ beforeEach(() => {
     canvas as unknown as HTMLCanvasElement,
     view,
     state,
-    onRestart,
+    actions,
   );
   send = (type, changed, all = changed) =>
     handlers[type]({
@@ -148,18 +152,54 @@ describe("touch input", () => {
     expect(state.joystick.dir.up).toBe(false);
   });
 
-  it("restarts only on a new touch inside the button", () => {
-    state.phase = "lost";
-    const { button } = overlayLayout(WIDTH, HEIGHT);
+  it.each(["start", "paused", "won", "lost"] as const)("advances from %s only on a new touch inside the button", (phase) => {
+    state.phase = phase;
+    if (phase === "won" || phase === "lost") state.outcome = phase;
+    const screen = currentScreen(state, true);
+    if (!screen) throw new Error("no screen");
+    const { button } = overlayLayout(WIDTH, HEIGHT, screen);
     const x = button.x + button.width / 2;
     const inside = finger(0, x, button.y + button.height - 1);
     const outside = finger(1, x, button.y - 1);
 
     send("touchstart", [outside], [inside, outside]);
-    expect(onRestart).not.toHaveBeenCalled();
+    expect(actions.advance).not.toHaveBeenCalled();
 
     send("touchstart", [inside]);
-    expect(onRestart).toHaveBeenCalledTimes(1);
+    expect(actions.advance).toHaveBeenCalledTimes(1);
+    expect(actions.pause).not.toHaveBeenCalled();
+  });
+
+  it("pauses with a second finger while the joystick is held", () => {
+    const { x, y, width, height } = pauseButtonRect(WIDTH);
+    const stick = finger(0, STICK.x, STICK.y);
+    send("touchstart", [stick]);
+    expect(actions.pause).not.toHaveBeenCalled();
+
+    const pause = finger(1, x + width / 2, y + height / 2);
+    send("touchstart", [pause], [stick, pause]);
+    expect(actions.pause).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores a joystick finger held through a pause until it is lifted", () => {
+    const stick = finger(0, STICK.x, STICK.y);
+    const moved = finger(0, STICK.x + JOYSTICK.size / 2, STICK.y);
+    send("touchstart", [stick]);
+    send("touchmove", [moved]);
+    applyJoystickInput(world, state.joystick, true);
+    pauseGame(state);
+    expect(input[player].right).toBe(false);
+    state.phase = "playing";
+
+    send("touchmove", [moved]);
+    applyJoystickInput(world, state.joystick, true);
+    expect(input[player].right).toBe(false);
+
+    send("touchend", [moved], []);
+    send("touchstart", [stick]);
+    send("touchmove", [moved]);
+    applyJoystickInput(world, state.joystick, true);
+    expect(input[player].right).toBe(true);
   });
 
   it("controls the World that replaced the first one", () => {
@@ -178,8 +218,9 @@ describe("touch input", () => {
     expect(next.stores.input[id].right).toBe(false);
   });
 
-  it("controls do nothing after the end", () => {
-    state.phase = "won";
+  it.each(["won", "start", "paused"] as const)("controls do nothing on the %s screen", (phase) => {
+    state.phase = phase;
+    if (phase === "won") state.outcome = phase;
 
     send("touchstart", [
       finger(0, FIRE.x, FIRE.top + 10),

@@ -33,7 +33,7 @@ const state = () => page.evaluate(() => {
   const all = (store) => Object.keys(store).map(at);
   const [player] = Object.keys(s.playerTag);
   return {
-    phase, // "playing", "won", "lost" or "restarting"
+    phase, // "start", "playing", "paused", "won", "lost" or "restarting"
     score,
     me: at(player),
     onGround: player in s.grounded,
@@ -46,7 +46,7 @@ const state = () => page.evaluate(() => {
 });
 ```
 
-`page.goto` returns before the game has loaded, so wait for `window.__game` first. A restart replaces `world`, so read it from `__game` each time.
+`page.goto` returns before the game has loaded, so wait for `window.__game` first. The game opens on its start screen: press Enter, or tap START. A restart goes straight into play. A restart replaces `world`, so read it from `__game` each time.
 
 World y is 0 for an entity on the ground and negative above it, at any window size.
 
@@ -69,7 +69,7 @@ Poll about every 12 ms while holding right. This wins in about 20 s.
 Use a context with `hasTouch` and `isMobile`, and send events with CDP `Input.dispatchTouchEvent`.
 
 - **Lifting one of two fingers:** send `touchEnd` with only the finger that lifts. An empty list lifts them all. `touchMove` without the lifted finger sends no `touchend`, and that finger's next tap is lost, which looks like a dead FIRE button.
-- **Coordinates:** the canvas has a margin and border. Add `getBoundingClientRect()` plus `clientLeft` and `clientTop` to positions of the controls, which are in CSS pixels. Do not use `canvas.width`, which is in screen pixels. In a window under 510 px high, the level is drawn smaller (`rendering/view.ts`), so world distances are not CSS pixels.
+- **Coordinates:** the canvas fills the window, and the controls are placed in CSS pixels. For a screen's button, `import("/src/rendering/overlay.ts")` in the page and call `overlayLayout(innerWidth, innerHeight, currentScreen(__game, true)).button`. Do not use `canvas.width`, which is in screen pixels. In a window under 510 px high, the level is drawn smaller (`rendering/view.ts`), so world distances are not CSS pixels.
 - **Rotating:** call `page.setViewportSize` with width and height swapped, then compute the control positions again.
 
 ## Trying a level change without editing files
@@ -87,8 +87,12 @@ To measure how hard a jump is, repeat it from start points 3 px apart (one frame
 ## Sound
 
 - To log what plays, wrap `AudioBufferSourceNode.prototype.start` in `addInitScript`.
-- `page.evaluate` counts as a user gesture and unlocks audio. See the browser checklist in `audio.md` before testing autoplay.
+- `page.evaluate` counts as a user gesture and unlocks audio. CDP `Runtime.evaluate` with `userGesture: false` does not. See the browser checklist in `audio.md` before testing autoplay.
 - Chrome's "AudioContext was not allowed to start" warning before the first key press is expected.
+
+## Pause and focus
+
+Playwright pages always count as visible and focused, so dispatch `blur` on `window` yourself, or start headed Chromium with `xvfb-run` and `--remote-debugging-port` and drive it over raw CDP. There, opening another tab or window is a real loss of focus.
 
 ## Keeping it quick
 

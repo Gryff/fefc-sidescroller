@@ -28,7 +28,7 @@ Make the game fair, playable on a phone, and more than one level long. Working o
 | 3 | Resize and rotation | done |
 | 4 | Level parser | done |
 | 5 | `World` class | done |
-| 6 | Start menu, pause, controls shown | todo |
+| 6 | Start menu, pause, controls shown | done |
 | 7 | Level progression and level 2 | todo |
 | 8 | Speed and damage power-ups | todo |
 | 9 | Saved high score | todo |
@@ -56,6 +56,7 @@ A `World` owns all component stores and the entity counter; systems take a `Worl
 
 ### Leg 7: levels
 Winning a level with another after it offers the next one; score carries over; winning the last one is the final win. Restart after a loss restarts the current level with the score it was entered with. Player health is full at each level start. Add `level-2.json`: longer or harder than level 1, using only existing entity types and art, with every jump measured as fair and a bot that finishes it. A failed level load must leave a way to retry. Update the playtest skill for both levels.
+Also, from leg 6's open issues: screen buttons work with a mouse; a touchscreen laptop also learns the keys; the player is always drawn while paused; a four-digit score does not touch the pause button at 320 px. In level 1, make the second spike clearable from the platform before it if that is a small move, measured as in leg 1.
 
 ### Leg 8: power-ups
 `speed` and `damage` pickups with a time limit, as in `level-design-research.md`. Components plus a small system for expiry; taking a second one refreshes the time and does not stack. Timers stop while paused and clear on restart and level change. The player must be able to tell the kinds apart and see one is active; draw simple shapes or tints rather than adding art files. Place them in the levels, and re-check that jumps are fair at boosted speed.
@@ -71,10 +72,13 @@ Fresh eyes on the whole diff against `origin/main`, then a full browser playtest
 - Nobody has listened to the audio, or tried a real phone, Safari or Firefox. Only the user can.
 - The second spike in level 1 (x 1450) cannot be cleared by a running jump from the platform before it (0 of 19): the player must drop to the ground first. Moving the spike or platform would fix it (leg 7).
 - The coins at x 850 and x 1600 can in practice only be taken by turning back, as each floats over a platform just after a spike (leg 1 log).
-- The canvas has a 20 px top margin and a 3 px border, so its lowest 23 px are always cut off by the window. Nothing important is there, but short phones could use the space (leg 3, not new).
 - The background strip has visible seams where its three pictures meet (seen in leg 2, not new).
 - A level file that fails to load leaves an empty page with the error only in the browser console (leg 4; the retry is in leg 7).
 - A patrolling walker pushed against a platform never turns round, and a vertical one whose range passes y 0 sinks into the ground. Neither is rejected when a level loads (leg 4, found by reading the code).
+- A laptop with a touchscreen counts as a touch device, so its screens show the touch hints and not the keys, although the keys work (leg 6).
+- A mouse cannot press the screen buttons or pause: the canvas only listens for touches and keys (leg 6; same as RESTART before).
+- If the game is paused in a hidden moment of the blink after a hit, the player stays invisible until it resumes (leg 6, found by reading the code).
+- At 320 px wide on touch, a score of 1000 or more would run into the pause button (leg 6, estimated).
 
 ## Leg log
 
@@ -131,3 +135,21 @@ Fresh eyes on the whole diff against `origin/main`, then a full browser playtest
 - **Verified with real keys (1280x720) and emulated touch (844x390):** loss, failed restart, retry, win, slow restart with a resize (touch: a rotation) and a second restart press during it, moving and firing after the swap, another loss and restart. No page errors except the logged forced failure. Looked at the screenshots. The production bundle has no `__game` and starts without errors. Typecheck, lint (no warnings), tests and build pass.
 - **Not verified:** a restart that fails because of the network (the image decoding was made to fail or wait), real phones, other browsers.
 - **Next runner (leg 6):** a new phase must be handled in `game-loop.ts`: only "restarting" skips `update` today. Keep timers in the World or `GameState`, so a restart clears them. **Leg 7:** `restartGame` resets the score through `createGameState`, so carrying it over needs a change there; `buildWorld` can build any level. `outcome` is cleared only when the new World is ready.
+
+### Leg 6: start screen, pause, controls
+- **Design:** two new phases, "start" and "paused". `currentScreen(state, isTouchDevice)` in `rendering/overlay.ts` returns the text screen to show (title, lines, hint, touch button) or null, and `overlayLayout` places any such screen. `createScreenActions` in the new `screen-actions.ts` has `advance()` (start, resume or restart, by phase) and `pause()`, with the sound for each; keys, taps and the new `input/auto-pause.ts` all call these. The loop runs `update` only while playing and after the end.
+- **Keys:**
+
+  | Screen | Enter | Space | P, Escape | M |
+  |---|---|---|---|---|
+  | start | start | start | nothing | mute |
+  | playing | nothing | fire | pause | mute |
+  | paused | resume | nothing | resume | mute |
+  | won, lost | restart | nothing | nothing | mute |
+
+- **Decisions:** Space does nothing on the pause and end screens, as players hammer it to fire. A key held while a screen is up does nothing in play until pressed again; a held joystick must be lifted. Coming back to the page never resumes. A restart that finishes while the player is away ends paused. Music starts with the game, not on the start screen. After a restart there is no start screen. The end screens use the same layout, so their score is smaller (18 px, was 24 px bold) and sits slightly differently. The pause button is drawn on the canvas like FIRE, left of the sound button, which now has a fixed width of 88 px (`PAUSE_BUTTON` depends on it).
+- **Canvas:** no margin, border, rounded corners or shadow; it fills the window exactly at every size tried.
+- **Tests:** 485 (376 before). `isRestartKey` became `isAdvanceKey`; its assertions moved. Eleven deliberate breaks each made a test fail.
+- **Verified in the browser:** desktop keys and emulated touch: start, pause in mid-air with keys or joystick held, every way to pause and resume, loss, win by a bot, restart, leaving during a slow restart, first gesture unlocking the sound, no shot or jump from the starting key or tap, and resizing on each screen. Real tab switch and real loss of window focus in headed Chromium. Looked at every screen at 1280x720, 320x568 and 568x320, desktop and touch; that showed button labels drawn in the button's own green, now fixed and tested. No page errors.
+- **Not verified:** real phones, Safari, Firefox, and how it sounds. Leaving during a restart used a faked `document.hasFocus`.
+- **Next runner (leg 7):** for a new screen, add a phase, return a `Screen` from `currentScreen` and add a case to `advance()`. TypeScript does not notice a missing case in either. `overlay.test.ts` checks that screens fit: add the new ones to `SCREENS`. Four lines of text with a button still fit at 568x320, five do not. A load failure happens before `GameState` exists today, so `main.ts` must create the canvas, audio and input first. After any slow load, pause if the player has left, as `restart()` does.
