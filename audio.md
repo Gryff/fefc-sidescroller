@@ -116,7 +116,7 @@ After `resolveWorldGround`, `grounded` is reliable: running `updatePhysics`, `up
 - on the first tick after a spawn, because `grounded` starts empty;
 - on a platform after any tick with a zero delta, which includes the first tick of the game.
 
-So count air time instead. `updateLanding(player, delta)` adds `delta` to `player.airMs` while the player is not grounded. Once grounded, it resets the count and returns true if it had reached 100 ms. In simulated runs this counted every landing and gave no false ones. `createGameState` resets `airMs` on restart.
+So count air time instead. `updateLanding(delta)` adds `delta` to the player's `airborne` component while the player is not grounded. Once grounded, it removes the component and returns true if the count had reached 100 ms. In simulated runs this counted every landing and gave no false ones. `resetStores` clears it on restart.
 
 ### Clipping
 Measured in Chromium with `OfflineAudioContext`, using the volumes above:
@@ -148,9 +148,9 @@ Volumes were balanced by measurement, not by ear.
 
 - **`scripts/generate-audio.mjs`**, **`public/audio/*.wav`** (new): `shoot`, `enemy-hit`, `boss-hit`, `player-hurt`, `jump`, `land`, `coin`, `health`, `win`, `lose`, `level-1`.
 - **`src/audio.ts`**, **`src/input/audio-controls.ts`** (new): as above.
-- **`src/systems/landing.ts`** (new): `updateLanding(player: PlayerState, delta: number): boolean`.
-- **`src/types.ts`**: `airMs: number` in `PlayerState`; `audio: GameAudio` in `GameContext`.
-- **`src/game-state.ts`**: `airMs: 0`.
+- **`src/systems/landing.ts`** (new): `updateLanding(delta: number): boolean`.
+- **`src/components/components.ts`**, **`src/ecs/stores.ts`**: the `airborne` store, `{ ms }` per entity.
+- **`src/types.ts`**: `audio: GameAudio` in `GameContext`.
 - **`src/config.ts`**: `LANDING = { minAirMs: 100 }`.
 - **`src/systems/physics.ts`**: `updatePhysics` returns `{ playerJumped: boolean }`.
 - **`src/game-events.ts`**: the `GameEvent` union that systems return, and `soundFor(event)`, which maps each event to its sound.
@@ -185,7 +185,6 @@ Stub `AudioContext`, `fetch` and `localStorage` with `vi.stubGlobal`.
 Existing files
 - `health-damage.test.ts`: cases for the `hit` events, including i-frames and killing hits.
 - `pickups.test.ts` and `physics.test.ts`: cases for the new return values.
-- `player-input.test.ts`: add `airMs` to its `PlayerState` literal.
 
 ## Browser checklist
 

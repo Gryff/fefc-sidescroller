@@ -24,7 +24,7 @@ Move behaviour that PR 29 put in result flags, `GameState` and the game loop int
 | 1 | Boss uses the shared sprite animation | done, awaiting lead review |
 | 2 | Phase rules and movement step | done, awaiting lead review |
 | 3 | Typed events, and firing as an input intent | done, awaiting lead review |
-| 4 | `airborne` component | todo |
+| 4 | `airborne` component | done, awaiting lead review |
 | 5 | Independent review and real-browser playtest | todo |
 
 ### Leg 1: boss animation
@@ -79,3 +79,10 @@ Fresh eyes on the whole diff against `origin/main`, then a real browser playtest
 - **Tests:** the flag assertions became event assertions. New: two projectiles on one enemy, sound order and score within a tick, taps, key repeats, and presses around the end and a restart, through the real keyboard handlers and loop.
 - **Verified:** typecheck, lint (no warnings), tests (238) and build pass. 14 temporary mutations each failed at least one test. Not checked in a browser.
 - **Next runner:** `updateLanding` still returns a boolean and `updateMovement` makes the `land` event, so replacing `airMs` should not touch events. For leg 5: in the browser, check holding Space, tapping the fire button, and the first shot after loading.
+
+### Leg 4: `airborne` component
+- **Changed:** `PlayerState.airMs` is now the store `airborne[id] = { ms }`, registered in `allStores`. `updateLanding` adds it when the player leaves the ground and deletes it on landing. `updateLanding` and `updateMovement` take only `delta`. Updated `audio.md`.
+- **Decisions:** only the player is tracked, as nothing else needs landing detection; the type's comment says so. On a platform, a tick with a zero delta still clears `grounded`, so `airborne` is then present with `ms: 0` until the next tick. That stays silent, as before.
+- **Tests:** the `airMs` assertions moved to `airborne`. New: a reset in mid-air clears it.
+- **Verified:** typecheck, lint (no warnings), tests (239) and build pass. Four temporary mutations each failed at least two tests: store not registered, component not deleted, no 100 ms minimum, time not added up. No intended behaviour change. Not checked in a browser.
+- **Next runner:** in the browser, check one landing sound per jump on the floor and on a platform, and none after a restart that follows dying in mid-air.

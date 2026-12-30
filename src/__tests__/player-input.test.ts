@@ -16,7 +16,6 @@ function makePlayerState(): PlayerState {
     isMoving: false,
     isAttacking: false,
     attackTimer: 0,
-    airMs: 0,
   };
 }
 

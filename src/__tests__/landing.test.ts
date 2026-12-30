@@ -7,6 +7,7 @@ import {
   WORLD,
 } from "../config";
 import {
+  airborne,
   collider,
   createEntity,
   input,
@@ -16,10 +17,8 @@ import {
   solid,
   velocity,
 } from "../ecs/stores";
-import { createGameState } from "../game-state";
 import { updateLanding } from "../systems/landing";
 import { updateMovement } from "../systems/movement";
-import type { PlayerState } from "../types";
 
 const FRAME_MS = 1000 / 60;
 const PLATFORM_Y = WORLD.groundY - 300;
@@ -29,11 +28,10 @@ const { height, offsetY } = COLLIDER_SIZE.PLAYER;
 const ON_FLOOR = WORLD.groundY;
 const ON_PLATFORM = PLATFORM_Y - PLATFORM_HEIGHT / 2 - height / 2 - offsetY;
 
-let player: PlayerState;
 let playerId: number;
 
 function tick(delta = FRAME_MS): boolean {
-  return updateMovement(player, delta).some((e) => e.type === "land");
+  return updateMovement(delta).some((e) => e.type === "land");
 }
 
 function countLandings(ticks: number): number {
@@ -44,7 +42,6 @@ function countLandings(ticks: number): number {
 
 beforeEach(() => {
   resetStores();
-  player = createGameState().player;
 
   const platformId = createEntity();
   solid[platformId] = true;
@@ -109,15 +106,23 @@ describe("updateLanding air time", () => {
   it("ignores a drop shorter than the minimum", () => {
     position[playerId] = { x: 1000, y: ON_FLOOR - 1 };
     tick();
-    expect(player.airMs).toBeGreaterThan(0);
-    expect(player.airMs).toBeLessThan(LANDING.minAirMs);
+    expect(airborne[playerId].ms).toBeGreaterThan(0);
+    expect(airborne[playerId].ms).toBeLessThan(LANDING.minAirMs);
     expect(countLandings(10)).toBe(0);
-    expect(player.airMs).toBe(0);
+    expect(airborne).toEqual({});
+  });
+
+  it("is cleared by a restart in mid-air", () => {
+    position[playerId] = { x: 1000, y: ON_FLOOR - 300 };
+    countLandings(10);
+    expect(airborne[playerId].ms).toBeGreaterThan(LANDING.minAirMs);
+    resetStores();
+    expect(airborne).toEqual({});
   });
 
   it("does nothing without a player", () => {
     resetStores();
-    expect(updateLanding(player, FRAME_MS)).toBe(false);
-    expect(player.airMs).toBe(0);
+    expect(updateLanding(FRAME_MS)).toBe(false);
+    expect(airborne).toEqual({});
   });
 });

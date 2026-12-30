@@ -78,6 +78,9 @@ export type Pickup = Record<
 >;
 export type Solid = Record<EntityId, true>;
 export type Grounded = Record<EntityId, true>;
+// Time since the entity last stood on something, in milliseconds. Present only
+// while it is off the ground. Only the player is tracked, for the landing sound.
+export type Airborne = Record<EntityId, { ms: number }>;
 export type Flying = Record<EntityId, true>;
 
 export type Direction = "left" | "right" | "up" | "down";

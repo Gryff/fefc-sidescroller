@@ -6,8 +6,6 @@ export interface PlayerState {
   isMoving: boolean;
   isAttacking: boolean;
   attackTimer: number;
-  // Time since the player last stood on something, for the landing sound.
-  airMs: number;
 }
 
 export interface CameraState {

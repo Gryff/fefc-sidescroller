@@ -42,7 +42,7 @@ function update(
   // Movement & physics. These keep running after the game ends, so a player
   // killed in mid-air still falls.
   updateEnemyAI();
-  events.push(...updateMovement(state.player, delta));
+  events.push(...updateMovement(delta));
   updateProjectiles(state.camera.x, canvas.width);
 
   // Always counts down, or a player who wins during i-frames could stay hidden
