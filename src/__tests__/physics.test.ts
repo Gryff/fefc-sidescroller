@@ -56,7 +56,7 @@ describe("updatePhysics", () => {
     playerTag[id] = true;
     position[id] = { x: 0, y: 0 };
     velocity[id] = { x: 0, y: 0 };
-    input[id] = { left: false, right: false, up: true };
+    input[id] = { left: false, right: false, up: true, fire: false };
     grounded[id] = true;
 
     updatePhysics(1);
@@ -71,7 +71,7 @@ describe("updatePhysics", () => {
     playerTag[id] = true;
     position[id] = { x: 0, y: 0 };
     velocity[id] = { x: 0, y: 0 };
-    input[id] = { left: false, right: false, up: false };
+    input[id] = { left: false, right: false, up: false, fire: false };
     grounded[id] = true;
 
     expect(updatePhysics(1).playerJumped).toBe(false);

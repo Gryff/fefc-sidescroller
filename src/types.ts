@@ -6,13 +6,6 @@ export interface PlayerState {
   isMoving: boolean;
   isAttacking: boolean;
   attackTimer: number;
-  // Time since the player last stood on something, for the landing sound.
-  airMs: number;
-}
-
-export interface BossAnimState {
-  elapsed: number;
-  frame: number;
 }
 
 export interface CameraState {
@@ -44,7 +37,6 @@ export type GamePhase = "playing" | GameOutcome | "restarting";
 
 export interface GameState {
   player: PlayerState;
-  boss: BossAnimState;
   camera: CameraState;
   joystick: JoystickState;
   fireButton: FireButtonState;

@@ -59,7 +59,7 @@ Poll about every 12 ms while holding right. This wins in about 20 s.
 
 Use a context with `hasTouch` and `isMobile`, and send events with CDP `Input.dispatchTouchEvent`.
 
-- **Lifting one of two fingers:** send `touchMove` with only the finger that stays. `touchEnd` lifts them all, which looks like a stuck joystick.
+- **Lifting one of two fingers:** send `touchEnd` with only the finger that lifts. An empty list lifts them all. `touchMove` without the lifted finger sends no `touchend`, and that finger's next tap is lost, which looks like a dead FIRE button.
 - **Coordinates:** the canvas has a margin and border. Add `getBoundingClientRect()` plus `clientLeft` and `clientTop` to canvas positions.
 
 ## Trying a level change without editing files

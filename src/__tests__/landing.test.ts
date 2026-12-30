@@ -7,6 +7,7 @@ import {
   WORLD,
 } from "../config";
 import {
+  airborne,
   collider,
   createEntity,
   input,
@@ -16,11 +17,8 @@ import {
   solid,
   velocity,
 } from "../ecs/stores";
-import { createGameState } from "../game-state";
 import { updateLanding } from "../systems/landing";
-import { resolveWorldGround, updatePhysics } from "../systems/physics";
-import { updatePlatformCollision } from "../systems/platform-collision";
-import type { PlayerState } from "../types";
+import { updateMovement } from "../systems/movement";
 
 const FRAME_MS = 1000 / 60;
 const PLATFORM_Y = WORLD.groundY - 300;
@@ -30,15 +28,10 @@ const { height, offsetY } = COLLIDER_SIZE.PLAYER;
 const ON_FLOOR = WORLD.groundY;
 const ON_PLATFORM = PLATFORM_Y - PLATFORM_HEIGHT / 2 - height / 2 - offsetY;
 
-let player: PlayerState;
 let playerId: number;
 
-// One tick of the movement systems, in game-loop order.
 function tick(delta = FRAME_MS): boolean {
-  updatePhysics(delta / FRAME_MS);
-  updatePlatformCollision();
-  resolveWorldGround();
-  return updateLanding(player, delta);
+  return updateMovement(delta).some((e) => e.type === "land");
 }
 
 function countLandings(ticks: number): number {
@@ -49,7 +42,6 @@ function countLandings(ticks: number): number {
 
 beforeEach(() => {
   resetStores();
-  player = createGameState().player;
 
   const platformId = createEntity();
   solid[platformId] = true;
@@ -66,7 +58,7 @@ beforeEach(() => {
   playerId = createEntity();
   playerTag[playerId] = true;
   velocity[playerId] = { x: 0, y: 0 };
-  input[playerId] = { left: false, right: false, up: false };
+  input[playerId] = { left: false, right: false, up: false, fire: false };
   collider[playerId] = {
     ...COLLIDER_SIZE.PLAYER,
     layer: COLLISION_LAYER.PLAYER,
@@ -114,15 +106,23 @@ describe("updateLanding air time", () => {
   it("ignores a drop shorter than the minimum", () => {
     position[playerId] = { x: 1000, y: ON_FLOOR - 1 };
     tick();
-    expect(player.airMs).toBeGreaterThan(0);
-    expect(player.airMs).toBeLessThan(LANDING.minAirMs);
+    expect(airborne[playerId].ms).toBeGreaterThan(0);
+    expect(airborne[playerId].ms).toBeLessThan(LANDING.minAirMs);
     expect(countLandings(10)).toBe(0);
-    expect(player.airMs).toBe(0);
+    expect(airborne).toEqual({});
+  });
+
+  it("is cleared by a restart in mid-air", () => {
+    position[playerId] = { x: 1000, y: ON_FLOOR - 300 };
+    countLandings(10);
+    expect(airborne[playerId].ms).toBeGreaterThan(LANDING.minAirMs);
+    resetStores();
+    expect(airborne).toEqual({});
   });
 
   it("does nothing without a player", () => {
     resetStores();
-    expect(updateLanding(player, FRAME_MS)).toBe(false);
-    expect(player.airMs).toBe(0);
+    expect(updateLanding(FRAME_MS)).toBe(false);
+    expect(airborne).toEqual({});
   });
 });

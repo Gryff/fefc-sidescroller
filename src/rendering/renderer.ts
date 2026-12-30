@@ -8,7 +8,7 @@ import {
   JOYSTICK,
 } from "../config";
 import { entitiesWith } from "../ecs/query";
-import { isGameOver } from "../game-state";
+import { isGameOver } from "../game-phase";
 import type { GameAssets, GameContext, GameState } from "../types";
 import {
   collider,

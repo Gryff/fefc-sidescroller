@@ -7,7 +7,6 @@ import { setupKeyboardInput } from "./input/keyboard";
 import { detectTouchDevice, setupTouchInput } from "./input/touch";
 import { loadLevel, spawnLevel } from "./level/level-loader";
 import { createCanvas } from "./rendering/canvas";
-import { spawnProjectile } from "./systems/projectile";
 import type { GameContext } from "./types";
 import { createSprite } from "./components/components";
 
@@ -42,19 +41,15 @@ const gameCtx: GameContext = {
 };
 
 // Input
-const onFire = () => {
-  spawnProjectile(projectileSpriteTemplate, state.player.facingRight);
-  audio.playSfx("shoot");
-};
 const onRestart = async () => {
   await restartGame(state, () => spawnLevel(level));
   // Not "playing" if the respawn failed.
   if (state.phase === "playing") audio.playMusic("level");
 };
 
-setupKeyboardInput(state, onFire, () => void onRestart());
+setupKeyboardInput(state, () => void onRestart());
 if (isTouchDevice) {
-  setupTouchInput(canvas, state, onFire, () => void onRestart());
+  setupTouchInput(canvas, state, () => void onRestart());
 }
 
 startGameLoop(gameCtx, state, assets);

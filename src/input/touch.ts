@@ -1,7 +1,7 @@
 import { FIRE_BUTTON, JOYSTICK } from "../config";
 import { entitiesWith } from "../ecs/query";
 import { input } from "../ecs/stores";
-import { isGameOver } from "../game-state";
+import { isGameOver } from "../game-phase";
 import { isInRect, overlayLayout } from "../rendering/overlay";
 import type { GameState, JoystickState } from "../types";
 
@@ -40,7 +40,6 @@ function toCanvasPoint(
 export function setupTouchInput(
   canvas: HTMLCanvasElement,
   state: GameState,
-  onFire: () => void,
   onRestart: () => void,
 ): void {
   // Only new touches (changedTouches) count, not fingers already on the screen.
@@ -84,9 +83,8 @@ export function setupTouchInput(
       ) {
         state.fireButton.touchId = touch.identifier;
         state.fireButton.active = true;
-        state.player.isAttacking = true;
-        state.player.attackTimer = 0;
-        onFire();
+        const [playerEntityId] = entitiesWith("playerTag", "input");
+        if (playerEntityId !== undefined) input[playerEntityId].fire = true;
         event.preventDefault();
       }
     }

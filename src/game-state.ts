@@ -1,8 +1,9 @@
 import { WORLD } from "./config";
 import { entitiesWith } from "./ecs/query";
-import { input, resetStores, velocity } from "./ecs/stores";
+import { input, resetStores } from "./ecs/stores";
+import { isGameOver } from "./game-phase";
 import { setAnimation } from "./systems/sprite-animation";
-import type { GameOutcome, GamePhase, GameState } from "./types";
+import type { GameOutcome, GameState } from "./types";
 
 // Reads WORLD.width, so call it after the level has been spawned.
 export function createGameState(): GameState {
@@ -12,9 +13,7 @@ export function createGameState(): GameState {
       isMoving: false,
       isAttacking: false,
       attackTimer: 0,
-      airMs: 0,
     },
-    boss: { elapsed: 0, frame: 0 },
     camera: { x: 0, worldWidth: WORLD.width },
     joystick: {
       touchId: null,
@@ -30,31 +29,14 @@ export function createGameState(): GameState {
   };
 }
 
-export function isGameOver(phase: GamePhase): phase is GameOutcome {
-  return phase === "won" || phase === "lost";
-}
-
-// A win takes priority: projectile damage is applied before contact damage, so
-// when both die on one tick the winning shot landed first.
-export function resolveOutcome(result: {
-  playerDied: boolean;
-  bossDied: boolean;
-}): GameOutcome | null {
-  if (result.bossDied) return "won";
-  if (result.playerDied) return "lost";
-  return null;
-}
-
 export function endGame(state: GameState, outcome: GameOutcome): void {
   state.phase = outcome;
-  state.player.isMoving = false;
 
-  // Physics keeps running after the end, so a held key must not keep the
-  // player jumping or sliding.
-  const [playerEntityId] = entitiesWith("playerTag", "input", "velocity");
+  // Movement and firing keep running after the end, so a held key or a pending
+  // shot must not carry over.
+  const [playerEntityId] = entitiesWith("playerTag", "input");
   if (playerEntityId === undefined) return;
-  input[playerEntityId] = { left: false, right: false, up: false };
-  velocity[playerEntityId].x = 0;
+  input[playerEntityId] = { left: false, right: false, up: false, fire: false };
   if (outcome === "lost") setAnimation(playerEntityId, "death");
 }
 

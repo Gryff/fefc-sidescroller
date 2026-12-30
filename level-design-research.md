@@ -38,7 +38,7 @@ All added, in `src/components/components.ts`:
 | ~~`Solid`~~ | ~~Tag — blocks movement (platforms, walls)~~ ✅ Done |
 | ~~`Pickup`~~ | ✅ Done as `{ kind: 'coin' \| 'health', value: number }`. `speed` and `damage` are not built |
 | ~~`PatrolAI`~~ | ~~`{ originX, originY, range, speed, direction }` — direction is a `Direction` string union, not `±1`~~ ✅ Done |
-| ~~`BossTag`~~ | ✅ Done. The boss has it as well as `EnemyTag`. It selects the boss animation, the boss hit sound and the win. The boss has no AI and does not move |
+| ~~`BossTag`~~ | ✅ Done. The boss has it as well as `EnemyTag`. It selects the boss hit sound and the win. The boss has no AI and does not move |
 
 ### 3. New Systems
 
@@ -155,7 +155,7 @@ Collectible items that the player walks over.
 Special enemy at the end of the level. Has more health than a walker (10 against 2 in level 1) and deals the same damage. It uses the `blackledge` sprite, stands still, and loses health when hit by projectiles. Killing it wins the game.
 
 - Components: same as enemy + `BossTag`, without `Velocity` and `PatrolAI`
-- `boss-animation.ts` animates it, `health-damage.ts` handles projectile hits
+- `sprite-animation.ts` animates it (one looping row, `frameCount` from the level), `health-damage.ts` handles projectile hits
 - A health bar is drawn above it, as above everything with health
 
 ---

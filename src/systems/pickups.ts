@@ -6,35 +6,26 @@ import {
   pickup,
   playerTag,
 } from "../ecs/stores";
+import type { GameEvent } from "../game-events";
 
 // Player → pickup collection. Mirrors the projectile → enemy block in
 // updateHealthDamage: scan entities carrying a pickup that registered a
 // collision, and if the player is among them, apply the effect and destroy it.
-// Returns the score gained this tick so the game loop can fold it into state,
-// and what was collected so it can play the sounds.
-export function updatePickups(): {
-  scoreDelta: number;
-  coinCollected: boolean;
-  healthCollected: boolean;
-} {
-  let scoreDelta = 0;
-  let coinCollected = false;
-  let healthCollected = false;
+export function updatePickups(): GameEvent[] {
+  const events: GameEvent[] = [];
 
   const pickups = entitiesWith("pickup", "collisionEvents");
   for (const pickupId of pickups) {
-    const events = collisionEvents[pickupId];
-    for (const otherId of events.collidingWith) {
+    for (const otherId of collisionEvents[pickupId].collidingWith) {
       if (!(otherId in playerTag)) continue;
 
-      const data = pickup[pickupId];
-      if (data.kind === "coin") {
-        scoreDelta += data.value;
-        coinCollected = true;
-      } else if (data.kind === "health" && otherId in health) {
+      const { kind, value } = pickup[pickupId];
+      if (kind === "coin") {
+        events.push({ type: "pickup", kind, value });
+      } else if (kind === "health" && otherId in health) {
         const h = health[otherId];
-        h.current = Math.min(h.max, h.current + data.value);
-        healthCollected = true;
+        h.current = Math.min(h.max, h.current + value);
+        events.push({ type: "pickup", kind, value });
       }
 
       destroyEntity(pickupId);
@@ -42,5 +33,5 @@ export function updatePickups(): {
     }
   }
 
-  return { scoreDelta, coinCollected, healthCollected };
+  return events;
 }

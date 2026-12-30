@@ -79,7 +79,6 @@ A simple sidescroller game rendered on an HTML canvas. The player runs, jumps an
 - **`applyJoystickInput` in wrong module**: `input/touch.ts` contains both one-time setup (`setupTouchInput`) and per-frame logic (`applyJoystickInput`). The per-frame function belongs closer to the game loop, not in the setup module.
 - **Unsafe DOM casts in `canvas.ts`**: `getElementById` and `getContext("2d")` are cast with `as` and no null check — throws at runtime with no useful error if the element is missing.
 - **`BACKGROUND.sourceWidthDivisor`** is an implementation detail, not an intent. Rename to something like `BACKGROUND_STRIP_COUNT`.
-- **`spawnProjectile` silently no-ops** if the donut sprite isn't loaded — no error, and the shoot sound still plays. It cannot happen today, because `main.ts` waits for the sprite.
 
 ---
 

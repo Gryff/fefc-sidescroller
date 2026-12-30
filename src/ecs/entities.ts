@@ -1,6 +1,7 @@
 import { createAnimatedSprite, createSprite } from "../components/components";
 import type { Direction, PickupKind } from "../components/components";
 import {
+  BOSS,
   CHARACTER_ANIMATIONS,
   COLLIDER_SIZE,
   COLLISION_LAYER,
@@ -144,7 +145,20 @@ export function createPlatform(
 
 export async function createBoss(config: BossConfig): Promise<void> {
   const id = createEntity();
-  sprite[id] = await createSprite(config.sprite, config.spriteWidth, config.spriteHeight, config.frameCount);
+  sprite[id] = await createAnimatedSprite(
+    [config.sprite],
+    config.spriteWidth,
+    config.spriteHeight,
+    {
+      idle: {
+        row: 0,
+        frameCount: config.frameCount,
+        frameDuration: BOSS.frameDuration,
+        loop: true,
+      },
+    },
+    "idle",
+  );
   position[id] = { x: config.x, y: config.y };
   enemyTag[id] = true;
   bossTag[id] = true;
@@ -212,7 +226,7 @@ export async function createAssetPackPlayer(spawn: { x: number; y: number }): Pr
   );
   playerSprite.scale = 2;
   sprite[entityId] = playerSprite;
-  input[entityId] = { left: false, right: false, up: false };
+  input[entityId] = { left: false, right: false, up: false, fire: false };
   position[entityId] = { x: spawn.x, y: spawn.y };
   velocity[entityId] = { x: 0, y: 0 };
   playerTag[entityId] = true;

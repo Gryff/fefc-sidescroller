@@ -1,4 +1,5 @@
 import type {
+  Airborne,
   BossTag,
   Collider,
   CollisionEvents,
@@ -46,6 +47,7 @@ export const health: Health = {};
 export const invulnerable: Invulnerable = {};
 export const solid: Solid = {};
 export const grounded: Grounded = {};
+export const airborne: Airborne = {};
 export const flying: Flying = {};
 export const patrolAI: PatrolAI = {};
 export const damage: Damage = {};
@@ -68,6 +70,7 @@ export const allStores = {
   invulnerable,
   solid,
   grounded,
+  airborne,
   flying,
   patrolAI,
   damage,

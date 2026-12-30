@@ -8,12 +8,10 @@ import {
   projectilePool,
   resetStores,
   sprite,
-  velocity,
 } from "../ecs/stores";
 import {
   createGameState,
   endGame,
-  resolveOutcome,
   restartGame,
 } from "../game-state";
 import type { GameOutcome, GameState } from "../types";
@@ -21,8 +19,7 @@ import type { GameOutcome, GameState } from "../types";
 function spawnPlayer(): number {
   const id = createEntity();
   playerTag[id] = true;
-  input[id] = { left: false, right: false, up: false };
-  velocity[id] = { x: 0, y: 0 };
+  input[id] = { left: false, right: false, up: false, fire: false };
   sprite[id] = {
     image: {} as HTMLImageElement,
     width: 80,
@@ -54,17 +51,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("resolveOutcome", () => {
-  it.each([
-    [false, false, null],
-    [true, false, "lost"],
-    [false, true, "won"],
-    [true, true, "won"],
-  ])("playerDied=%s, bossDied=%s → %s", (playerDied, bossDied, expected) => {
-    expect(resolveOutcome({ playerDied, bossDied })).toBe(expected);
-  });
-});
-
 describe("createGameState", () => {
   it("returns fresh nested objects each call", () => {
     const a = createGameState();
@@ -72,7 +58,6 @@ describe("createGameState", () => {
 
     expect(a).toEqual(b);
     expect(a.player).not.toBe(b.player);
-    expect(a.boss).not.toBe(b.boss);
     expect(a.camera).not.toBe(b.camera);
     expect(a.joystick).not.toBe(b.joystick);
     expect(a.joystick.dir).not.toBe(b.joystick.dir);
@@ -81,19 +66,20 @@ describe("createGameState", () => {
 });
 
 describe("endGame", () => {
-  it.each(["won", "lost"] as const)("stops the player when %s", (outcome) => {
+  it.each(["won", "lost"] as const)("clears the input when %s", (outcome) => {
     const id = spawnPlayer();
-    input[id] = { left: true, right: true, up: true };
-    velocity[id] = { x: 3, y: -5 };
+    input[id] = { left: true, right: true, up: true, fire: true };
     const state = createGameState();
-    state.player.isMoving = true;
 
     endGame(state, outcome);
 
     expect(state.phase).toBe(outcome);
-    expect(state.player.isMoving).toBe(false);
-    expect(input[id]).toEqual({ left: false, right: false, up: false });
-    expect(velocity[id]).toEqual({ x: 0, y: -5 });
+    expect(input[id]).toEqual({
+      left: false,
+      right: false,
+      up: false,
+      fire: false,
+    });
   });
 
   it("starts the death animation at frame 0 on a loss", () => {
@@ -142,7 +128,6 @@ describe("restartGame", () => {
     const state = createGameState();
     state.score = 50;
     state.player.isAttacking = true;
-    state.boss = { elapsed: 200, frame: 1 };
     state.camera.x = 900;
     state.joystick.touchId = 1;
     state.joystick.active = true;
