@@ -1,14 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createWalker } from "../ecs/entities";
-import {
-  createEntity,
-  patrolAI,
-  position,
-  resetStores,
-  velocity,
-} from "../ecs/stores";
+import { World } from "../ecs/world";
 import { updateEnemyAI } from "../systems/enemy-ai";
 import { resolveWorldGround, updatePhysics } from "../systems/physics";
+
+let world = new World(3200);
+let { patrolAI, position, velocity } = world.stores;
 
 vi.mock("../components/components", () => ({
   createAnimatedSprite: vi.fn().mockResolvedValue({
@@ -25,11 +22,12 @@ vi.mock("../components/components", () => ({
 
 describe("updateEnemyAI", () => {
   beforeEach(() => {
-    resetStores();
+    world = new World(3200);
+    ({ patrolAI, position, velocity } = world.stores);
   });
 
   it("sets positive velocity.x when direction is 'right'", () => {
-    const id = createEntity();
+    const id = world.createEntity();
     position[id] = { x: 100, y: 0 };
     velocity[id] = { x: 0, y: 0 };
     patrolAI[id] = {
@@ -40,14 +38,14 @@ describe("updateEnemyAI", () => {
       direction: "right",
     };
 
-    updateEnemyAI();
+    updateEnemyAI(world);
 
     expect(velocity[id].x).toBe(2);
     expect(velocity[id].y).toBe(0);
   });
 
   it("sets negative velocity.x when direction is 'left'", () => {
-    const id = createEntity();
+    const id = world.createEntity();
     position[id] = { x: 100, y: 0 };
     velocity[id] = { x: 0, y: 0 };
     patrolAI[id] = {
@@ -58,14 +56,14 @@ describe("updateEnemyAI", () => {
       direction: "left",
     };
 
-    updateEnemyAI();
+    updateEnemyAI(world);
 
     expect(velocity[id].x).toBe(-2);
     expect(velocity[id].y).toBe(0);
   });
 
   it("flips from right to left when exceeding +range", () => {
-    const id = createEntity();
+    const id = world.createEntity();
     position[id] = { x: 150, y: 0 };
     velocity[id] = { x: 0, y: 0 };
     patrolAI[id] = {
@@ -76,14 +74,14 @@ describe("updateEnemyAI", () => {
       direction: "right",
     };
 
-    updateEnemyAI();
+    updateEnemyAI(world);
 
     expect(patrolAI[id].direction).toBe("left");
     expect(velocity[id].x).toBeLessThan(0);
   });
 
   it("flips from left to right when passing -range", () => {
-    const id = createEntity();
+    const id = world.createEntity();
     position[id] = { x: 50, y: 0 };
     velocity[id] = { x: 0, y: 0 };
     patrolAI[id] = {
@@ -94,14 +92,14 @@ describe("updateEnemyAI", () => {
       direction: "left",
     };
 
-    updateEnemyAI();
+    updateEnemyAI(world);
 
     expect(patrolAI[id].direction).toBe("right");
     expect(velocity[id].x).toBeGreaterThan(0);
   });
 
   it("skips entities missing required components without throwing", () => {
-    const id = createEntity();
+    const id = world.createEntity();
     patrolAI[id] = {
       originX: 0,
       originY: 0,
@@ -111,11 +109,11 @@ describe("updateEnemyAI", () => {
     };
     // No position or velocity.
 
-    expect(() => updateEnemyAI()).not.toThrow();
+    expect(() => updateEnemyAI(world)).not.toThrow();
   });
 
   it("captures originX at spawn via createWalker", async () => {
-    await createWalker({
+    await createWalker(world, {
       x: 500,
       y: 200,
       health: 2,
@@ -133,7 +131,7 @@ describe("updateEnemyAI", () => {
   });
 
   it("sets vertical velocity for 'up'/'down' directions (flyer shape)", () => {
-    const id = createEntity();
+    const id = world.createEntity();
     position[id] = { x: 0, y: 100 };
     velocity[id] = { x: 0, y: 0 };
     patrolAI[id] = {
@@ -144,7 +142,7 @@ describe("updateEnemyAI", () => {
       direction: "down",
     };
 
-    updateEnemyAI();
+    updateEnemyAI(world);
 
     expect(velocity[id].x).toBe(0);
     expect(velocity[id].y).toBe(3);
@@ -153,7 +151,7 @@ describe("updateEnemyAI", () => {
   it.each(["up", "down"] as const)(
     "keeps a walker patrolling %s within its range, without falling",
     async (direction) => {
-      await createWalker({
+      await createWalker(world, {
         x: 500,
         y: -150,
         health: 2,
@@ -166,9 +164,9 @@ describe("updateEnemyAI", () => {
 
       const ys: number[] = [];
       for (let tick = 0; tick < 400; tick++) {
-        updateEnemyAI();
-        updatePhysics(1);
-        resolveWorldGround();
+        updateEnemyAI(world);
+        updatePhysics(world, 1);
+        resolveWorldGround(world);
         ys.push(position[id].y);
       }
 

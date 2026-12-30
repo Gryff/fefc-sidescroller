@@ -13,12 +13,14 @@ import { createSprite } from "./components/components";
 // Bootstrap
 const { canvas, ctx, view } = createCanvas();
 const level = await loadLevel("/levels/level-1.json");
-await spawnLevel(level);
+const world = await spawnLevel(level);
 const projectileSpriteTemplate = await createSprite("/sprites/donut.png", 48, 48, 1);
 
 const isTouchDevice = detectTouchDevice();
 
-const state = createGameState();
+const state = createGameState(world);
+// For playtest scripts. Vite leaves this out of production builds.
+if (import.meta.env.DEV) Object.assign(window, { __game: state });
 
 const assets = await loadAssets();
 console.log("All assets loaded");
@@ -43,7 +45,7 @@ const gameCtx: GameContext = {
 // Input
 const onRestart = async () => {
   await restartGame(state, () => spawnLevel(level));
-  // Not "playing" if the respawn failed.
+  // Not "playing" if the restart failed.
   if (state.phase === "playing") audio.playMusic("level");
 };
 

@@ -1,6 +1,5 @@
 import type { Direction } from "../components/components";
-import { entitiesWith } from "../ecs/query";
-import { patrolAI, position, velocity } from "../ecs/stores";
+import type { World } from "../ecs/world";
 
 const DIRECTION_VECTORS: Record<Direction, { x: number; y: number }> = {
   left: { x: -1, y: 0 },
@@ -9,8 +8,9 @@ const DIRECTION_VECTORS: Record<Direction, { x: number; y: number }> = {
   down: { x: 0, y: 1 },
 };
 
-export function updateEnemyAI(): void {
-  for (const id of entitiesWith("patrolAI", "position", "velocity")) {
+export function updateEnemyAI(world: World): void {
+  const { patrolAI, position, velocity } = world.stores;
+  for (const id of world.query("patrolAI", "position", "velocity")) {
     const patrol = patrolAI[id];
     const pos = position[id];
     const vel = velocity[id];

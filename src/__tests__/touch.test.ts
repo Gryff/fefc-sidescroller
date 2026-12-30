@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FIRE_BUTTON, JOYSTICK } from "../config";
-import { createEntity, input, playerTag, resetStores } from "../ecs/stores";
+import { World } from "../ecs/world";
 import { createGameState } from "../game-state";
 import { applyJoystickInput, setupTouchInput } from "../input/touch";
 import { overlayLayout } from "../rendering/overlay";
 import { computeView, type View } from "../rendering/view";
 import type { GameState } from "../types";
+
+let world = new World(3200);
+let { input, playerTag } = world.stores;
 
 const WIDTH = 320;
 const HEIGHT = 568;
@@ -39,9 +42,10 @@ const onRestart = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
-  resetStores();
-  state = createGameState();
-  player = createEntity();
+  world = new World(3200);
+  ({ input, playerTag } = world.stores);
+  state = createGameState(world);
+  player = world.createEntity();
   playerTag[player] = true;
   input[player] = { left: false, right: false, up: false, fire: false };
 
@@ -111,7 +115,7 @@ describe("touch input", () => {
     send("touchstart", [finger(0, STICK.x, STICK.y)]);
     const moved = finger(0, STICK.x + JOYSTICK.size / 2, STICK.y);
     send("touchmove", [moved]);
-    applyJoystickInput(state.joystick, true);
+    applyJoystickInput(world, state.joystick, true);
     expect(input[player].right).toBe(true);
 
     send("touchend", [moved], []);
@@ -156,6 +160,22 @@ describe("touch input", () => {
 
     send("touchstart", [inside]);
     expect(onRestart).toHaveBeenCalledTimes(1);
+  });
+
+  it("controls the World that replaced the first one", () => {
+    const next = new World(3200);
+    const id = next.createEntity();
+    next.stores.playerTag[id] = true;
+    next.stores.input[id] = { left: false, right: true, up: false, fire: false };
+    Object.assign(state, createGameState(next));
+
+    const stick = finger(1, STICK.x, STICK.y);
+    send("touchstart", [finger(0, FIRE.x, FIRE.top + 10), stick]);
+    expect(next.stores.input[id].fire).toBe(true);
+    expect(input[player].fire).toBe(false);
+
+    send("touchend", [stick], []);
+    expect(next.stores.input[id].right).toBe(false);
   });
 
   it("controls do nothing after the end", () => {

@@ -1,29 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   COLLISION_LAYER,
   COLLISION_MASK,
   PICKUP_VISUAL,
   SPIKES,
-  WORLD,
-  setWorld,
 } from "../config";
-import {
-  bossTag,
-  collider,
-  damage,
-  enemyTag,
-  flying,
-  health,
-  obstacleTag,
-  patrolAI,
-  pickup,
-  pickupTag,
-  playerTag,
-  position,
-  resetStores,
-  solid,
-  velocity,
-} from "../ecs/stores";
 import { loadLevel, spawnLevel } from "../level/level-loader";
 import type { LevelData } from "../level/level-schema";
 
@@ -58,11 +39,6 @@ function makeFixture(overrides: Partial<LevelData> = {}): LevelData {
 }
 
 describe("spawnLevel", () => {
-  beforeEach(() => {
-    resetStores();
-    setWorld({ width: 3200 });
-  });
-
   it("spawns platforms at correct world positions", async () => {
     const data = makeFixture({
       entities: [
@@ -71,7 +47,7 @@ describe("spawnLevel", () => {
       ],
     });
 
-    await spawnLevel(data);
+    const { collider, position, solid } = (await spawnLevel(data)).stores;
 
     const platformIds = Object.keys(solid).map(Number);
     expect(platformIds).toHaveLength(2);
@@ -106,7 +82,7 @@ describe("spawnLevel", () => {
       ],
     });
 
-    await spawnLevel(data);
+    const { bossTag, damage, enemyTag, health, position } = (await spawnLevel(data)).stores;
 
     const bossId = Number(Object.keys(enemyTag)[0]);
     expect(health[bossId]).toEqual({ current: 8, max: 8 });
@@ -130,7 +106,7 @@ describe("spawnLevel", () => {
       ],
     });
 
-    await spawnLevel(data);
+    const { bossTag, collider, damage, enemyTag, health, patrolAI, position, velocity } = (await spawnLevel(data)).stores;
 
     const walkerId = Number(Object.keys(enemyTag)[0]);
     expect(position[walkerId]).toEqual({ x: 1200, y: 0 });
@@ -169,7 +145,7 @@ describe("spawnLevel", () => {
       ],
     });
 
-    await spawnLevel(data);
+    const { enemyTag, flying } = (await spawnLevel(data)).stores;
 
     const walkerId = Number(Object.keys(enemyTag)[0]);
     expect(flying[walkerId]).toBe(expected);
@@ -182,7 +158,7 @@ describe("spawnLevel", () => {
       ],
     });
 
-    await spawnLevel(data);
+    const { collider, damage, health, obstacleTag, position, solid } = (await spawnLevel(data)).stores;
 
     const spikeId = Number(Object.keys(obstacleTag)[0]);
     expect(obstacleTag[spikeId]).toBe(true);
@@ -206,7 +182,7 @@ describe("spawnLevel", () => {
       ],
     });
 
-    await spawnLevel(data);
+    const { obstacleTag, position } = (await spawnLevel(data)).stores;
 
     const spikeId = Number(Object.keys(obstacleTag)[0]);
     expect(position[spikeId]).toEqual({
@@ -225,7 +201,7 @@ describe("spawnLevel", () => {
       ],
     });
 
-    await spawnLevel(data);
+    const { collider, health, pickup, pickupTag, position, solid } = (await spawnLevel(data)).stores;
 
     const pickupId = Number(Object.keys(pickupTag)[0]);
     expect(pickupTag[pickupId]).toBe(true);
@@ -251,7 +227,7 @@ describe("spawnLevel", () => {
       ],
     });
 
-    await spawnLevel(data);
+    const { pickup, pickupTag } = (await spawnLevel(data)).stores;
 
     const pickupId = Number(Object.keys(pickupTag)[0]);
     expect(pickup[pickupId]).toEqual({ kind: "health", value: 2 });
@@ -260,19 +236,17 @@ describe("spawnLevel", () => {
   it("spawns player at resolved world position and sets playerTag", async () => {
     const data = makeFixture({ playerSpawn: { x: 200, y: -10 } });
 
-    await spawnLevel(data);
+    const { playerTag, position } = (await spawnLevel(data)).stores;
 
     const playerId = Number(Object.keys(playerTag)[0]);
     expect(position[playerId]).toEqual({ x: 200, y: -10 });
     expect(playerTag[playerId]).toBe(true);
   });
 
-  it("applies world width via setWorld before spawning", async () => {
+  it("gives the World the width from the level", async () => {
     const data = makeFixture({ world: { width: 7500 } });
 
-    await spawnLevel(data);
-
-    expect(WORLD.width).toBe(7500);
+    expect((await spawnLevel(data)).width).toBe(7500);
   });
 
   it("gives platforms the PLATFORM collision layer and boss the ENEMY layer", async () => {
@@ -293,7 +267,7 @@ describe("spawnLevel", () => {
       ],
     });
 
-    await spawnLevel(data);
+    const { collider, enemyTag, solid } = (await spawnLevel(data)).stores;
 
     const platformId = Number(Object.keys(solid)[0]);
     expect(collider[platformId].layer).toBe(COLLISION_LAYER.PLATFORM);

@@ -29,7 +29,7 @@ A simple sidescroller game rendered on an HTML canvas. The player runs, jumps an
 - ✅ Health & Damage: Walkers, the boss and spikes hurt the player on contact, followed by 1 second of invulnerability (i-frames) with a blinking sprite. Projectiles hurt walkers and the boss. Health bars float above the player, walkers and the boss.
 - ✅ Obstacles: Floor spikes. They damage the player only, and projectiles and walkers pass through them.
 - ✅ Pickups: Coins add to the score, health pickups restore health up to the maximum. Both use the donut sprite for now.
-- ✅ Win, Lose & Restart: Killing the boss wins, running out of health loses. An overlay shows the outcome and score. Restart with Enter, or the RESTART button on touch devices. See `meta/plans/game-states.md`.
+- ✅ Win, Lose & Restart: Killing the boss wins, running out of health loses. An overlay shows the outcome and score. Restart with Enter, or the RESTART button on touch devices. The old level stays on screen until the new one is ready, so a restart that fails can be tried again. See `meta/plans/game-states.md`.
 - ✅ Sound Effects & Music: Looping level music, win and lose jingles, and effects for shooting, hits, jumping, landing and pickups. Mute with M or the on-screen button; the choice is saved. See `audio.md`.
 
 ### In Progress 🚧
@@ -48,13 +48,11 @@ A simple sidescroller game rendered on an HTML canvas. The player runs, jumps an
 - Simple, readable codebase for rapid prototyping.
 - Responsive controls and smooth scrolling.
 - Easy to extend with new features and assets.
+- No game state in modules: a `World` (`ecs/world.ts`) owns one level's component stores, entity ids, projectile pool and width, and systems take it as an argument. `GameState.world` is the current one; a restart replaces it.
 
 ---
 
 ## To Fix
-
-### Medium Priority (architecture)
-- **Global stores limit testability**: ECS stores are module-level singletons. Systems import them directly, making unit tests dependent on shared mutable state. The short-term `resetStores()` utility in `ecs/stores.ts` is in place, used by tests in `beforeEach` and by `restartGame`. The long-term fix — still pending — is a `World` class that owns all stores and the entity counter, with systems accepting a `World` argument. Tests would construct a fresh `World` per test and `entitiesWith` would become `world.query(...)`.
 
 ### Low Priority (flexibility)
 - **`PatrolAI.direction` is cardinal-only**: the `Direction` union (`"left" | "right" | "up" | "down"`) is readable but locks patrol to 4 directions. If diagonal or arbitrary-angle patrol is ever needed, switch to a unit vector `{ x: number, y: number }` — loses some readability at the JSON boundary but generalises cleanly.

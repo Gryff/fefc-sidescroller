@@ -1,6 +1,5 @@
 import { CHARACTER_ANIMATIONS } from "../config";
-import { entitiesWith } from "../ecs/query";
-import { grounded, sprite, velocity } from "../ecs/stores";
+import type { World } from "../ecs/world";
 import type { PlayerState } from "../types";
 import { setAnimation } from "./sprite-animation";
 
@@ -9,10 +8,12 @@ const ATTACK_DURATION =
   CHARACTER_ANIMATIONS.attack.frameDuration;
 
 export function updatePlayerAnimation(
+  world: World,
   playerState: PlayerState,
   delta: number,
 ): void {
-  const [playerEntityId] = entitiesWith("playerTag", "sprite", "velocity");
+  const { grounded, sprite, velocity } = world.stores;
+  const [playerEntityId] = world.query("playerTag", "sprite", "velocity");
   if (playerEntityId === undefined) return;
 
   const s = sprite[playerEntityId];
@@ -43,7 +44,7 @@ export function updatePlayerAnimation(
       animName = "idle";
     }
 
-    setAnimation(playerEntityId, animName);
+    setAnimation(world, playerEntityId, animName);
     s.flipX = playerState.facingRight;
     return;
   }

@@ -1,17 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VIEW } from "../config";
-import {
-  createEntity,
-  playerTag,
-  position,
-  resetStores,
-  sprite,
-} from "../ecs/stores";
+import { World } from "../ecs/world";
 import { createGameState } from "../game-state";
 import { createCanvas } from "../rendering/canvas";
 import { render } from "../rendering/renderer";
 import { computeView } from "../rendering/view";
 import type { GameAssets, GameContext } from "../types";
+
+let world = new World(3200);
+let { playerTag, position, sprite } = world.stores;
 
 // Like a real context: save and restore cover the smoothing setting and the
 // transform, and methods the tests do not look at do nothing.
@@ -92,7 +89,8 @@ let page: {
 };
 
 beforeEach(() => {
-  resetStores();
+  world = new World(3200);
+  ({ playerTag, position, sprite } = world.stores);
   canvas = new FakeCanvas();
   const context = fakeContext();
   canvas.context = context.ctx;
@@ -168,7 +166,7 @@ describe("render", () => {
       backgroundImage: { ...image },
       joystickImage: { ...image },
     } as unknown as GameAssets;
-    player = createEntity();
+    player = world.createEntity();
     playerTag[player] = true;
     position[player] = { x: 100, y: 0 };
     sprite[player] = {
@@ -185,8 +183,8 @@ describe("render", () => {
     const gameCtx = { ctx, view, isTouchDevice: true } as GameContext;
 
     // Twice, so a setting left behind by the first frame shows in the second.
-    render(gameCtx, createGameState(), assets);
-    render(gameCtx, createGameState(), assets);
+    render(gameCtx, createGameState(world), assets);
+    render(gameCtx, createGameState(world), assets);
 
     const frame = [
       { image: assets.backgroundImage, smoothed: true },
@@ -197,11 +195,25 @@ describe("render", () => {
     expect(drawn).toHaveLength(6);
   });
 
+  it.each(["won", "restarting"] as const)("shows the outcome while %s", (phase) => {
+    const { ctx, view } = createCanvas();
+    const fillText = vi.fn();
+    Object.assign(ctx, { fillText });
+    const state = createGameState(world);
+    state.outcome = "won";
+    state.phase = phase;
+
+    render({ ctx, view } as GameContext, state, assets);
+
+    expect(fillText.mock.calls.map(([text]) => text as string)).toContain("YOU WIN!");
+    expect(drawn.map(({ image }) => image)).toContain(sprite[player].image);
+  });
+
   it("keeps the level, controls and touch areas in place after a rotation", () => {
     page.devicePixelRatio = 2;
     const { ctx, view } = createCanvas();
     const gameCtx = { ctx, view, isTouchDevice: true } as GameContext;
-    const state = createGameState();
+    const state = createGameState(world);
     state.camera.x = 60;
     const rects = () => drawn.splice(0).map(({ rect }) => rect);
 

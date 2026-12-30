@@ -59,16 +59,6 @@ export const FIRE_BUTTON = {
   opacity: 0.8,
 } as const;
 
-// World y is relative to the ground: entities on the ground rest at y = 0, and
-// negative is up. Only drawing knows where the ground is on the screen.
-const _world = { width: 3200 };
-
-export const WORLD: Readonly<typeof _world> = _world;
-
-export function setWorld(config: { width: number }): void {
-  _world.width = config.width;
-}
-
 export const BACKGROUND = {
   sourceWidthDivisor: 3,
 } as const;

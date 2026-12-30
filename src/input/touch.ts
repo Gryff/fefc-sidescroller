@@ -1,6 +1,5 @@
 import { FIRE_BUTTON, JOYSTICK } from "../config";
-import { entitiesWith } from "../ecs/query";
-import { input } from "../ecs/stores";
+import type { World } from "../ecs/world";
 import { isGameOver } from "../game-phase";
 import { isInRect, overlayLayout } from "../rendering/overlay";
 import type { View } from "../rendering/view";
@@ -14,12 +13,14 @@ export function detectTouchDevice(): boolean {
 }
 
 export function applyJoystickInput(
+  world: World,
   joystickState: JoystickState,
   isTouchDevice: boolean,
 ): void {
   if (!isTouchDevice || !joystickState.active) return;
-  const [playerEntityId] = entitiesWith("playerTag", "input");
+  const [playerEntityId] = world.query("playerTag", "input");
   if (playerEntityId === undefined) return;
+  const { input } = world.stores;
   input[playerEntityId].left = joystickState.dir.left;
   input[playerEntityId].right = joystickState.dir.right;
   input[playerEntityId].up = joystickState.dir.up;
@@ -37,8 +38,9 @@ function toViewPoint(
   };
 }
 
-// Handlers must read nested state through `state`: a restart replaces it. The
-// same goes for `view`, which changes when the window is resized.
+// Handlers must read nested state, the World included, through `state`: a
+// restart replaces it. The same goes for `view`, which changes when the window
+// is resized.
 export function setupTouchInput(
   canvas: HTMLCanvasElement,
   view: View,
@@ -86,8 +88,11 @@ export function setupTouchInput(
       ) {
         state.fireButton.touchId = touch.identifier;
         state.fireButton.active = true;
-        const [playerEntityId] = entitiesWith("playerTag", "input");
-        if (playerEntityId !== undefined) input[playerEntityId].fire = true;
+        const { world } = state;
+        const [playerEntityId] = world.query("playerTag", "input");
+        if (playerEntityId !== undefined) {
+          world.stores.input[playerEntityId].fire = true;
+        }
         event.preventDefault();
       }
     }
@@ -117,7 +122,7 @@ export function setupTouchInput(
       if (state.joystick.active && touch.identifier === state.joystick.touchId) {
         state.joystick.dir = { left: false, right: false, up: false };
         // Stop the player now: an inactive joystick is no longer applied.
-        applyJoystickInput(state.joystick, true);
+        applyJoystickInput(state.world, state.joystick, true);
         state.joystick.touchId = null;
         state.joystick.active = false;
         event.preventDefault();

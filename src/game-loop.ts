@@ -29,41 +29,44 @@ function update(
   state: GameState,
 ): void {
   const { view, isTouchDevice, audio } = gameCtx;
+  const { world } = state;
   const playing = state.phase === "playing";
   const events: GameEvent[] = [];
 
   // Input. After the end a held joystick is ignored, and the input cleared by
   // endGame stops the player. Firing comes first: a shot starts where the player
   // was drawn, in the direction they faced.
-  if (playing) applyJoystickInput(state.joystick, isTouchDevice);
-  events.push(...updateFiring(state.player, gameCtx.projectileSpriteTemplate));
-  updatePlayerInput(state.player);
+  if (playing) applyJoystickInput(world, state.joystick, isTouchDevice);
+  events.push(
+    ...updateFiring(world, state.player, gameCtx.projectileSpriteTemplate),
+  );
+  updatePlayerInput(world, state.player);
 
   // Movement & physics. These keep running after the game ends, so a player
   // killed in mid-air still falls.
-  updateEnemyAI();
-  events.push(...updateMovement(delta));
-  updateProjectiles(state.camera.x, view.worldWidth);
+  updateEnemyAI(world);
+  events.push(...updateMovement(world, delta));
+  updateProjectiles(world, state.camera.x, view.worldWidth);
 
   // Always counts down, or a player who wins during i-frames could stay hidden
   // by the blink.
-  updateInvulnerability(delta);
+  updateInvulnerability(world, delta);
 
   // Collision detection & reactions. Off after the end, so health, score and
   // the outcome are final.
   if (playing) {
-    updateCollision();
-    events.push(...updateHealthDamage(), ...updatePickups());
+    updateCollision(world);
+    events.push(...updateHealthDamage(world), ...updatePickups(world));
   }
 
   // Animation. A lost game keeps the death animation set by endGame.
-  if (state.phase !== "lost") updatePlayerAnimation(state.player, delta);
+  if (state.phase !== "lost") updatePlayerAnimation(world, state.player, delta);
   // Note: updateSpriteAnimation takes raw delta (ms), not normalised dt,
   // because AnimationDef.frameDuration is specified in milliseconds.
-  updateSpriteAnimation(delta);
+  updateSpriteAnimation(world, delta);
 
   // Camera
-  updateCamera(state.camera, view.worldWidth);
+  updateCamera(world, state.camera, view.worldWidth);
 
   // Reactions to what happened. Each sound plays at most once per tick.
   for (const event of events) {
@@ -94,11 +97,14 @@ export function startGameLoop(
       const delta =
         lastTimestamp != null ? Math.min(ts - lastTimestamp, MAX_DELTA_MS) : 0;
 
-      // While the level respawns, leave the last frame on screen.
-      if (state.phase !== "restarting") {
+      if (state.phase === "restarting") {
+        // The old level stands still until the new one is ready. Only the window
+        // can change, which moves the camera's limits.
+        updateCamera(state.world, state.camera, gameCtx.view.worldWidth);
+      } else {
         update(delta, gameCtx, state);
-        render(gameCtx, state, assets);
       }
+      render(gameCtx, state, assets);
 
       gameLoop(ts);
     });

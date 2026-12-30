@@ -1,26 +1,18 @@
 import type { Sprite } from "../components/components";
 import { COLLIDER_SIZE, COLLISION_LAYER, COLLISION_MASK, PROJECTILE } from "../config";
-import { entitiesWith } from "../ecs/query";
-import {
-  collider,
-  createEntity,
-  flying,
-  position,
-  projectile,
-  projectilePool,
-  sprite,
-  velocity,
-} from "../ecs/stores";
+import type { World } from "../ecs/world";
 
 // Returns whether a projectile was spawned.
 export function spawnProjectile(
+  world: World,
   template: Sprite[number],
   facingRight: boolean,
 ): boolean {
-  const [playerEntityId] = entitiesWith("playerTag", "position");
+  const { collider, flying, position, projectile, sprite, velocity } = world.stores;
+  const [playerEntityId] = world.query("playerTag", "position");
   if (playerEntityId === undefined || !template.image.complete) return false;
 
-  const projEntityId = projectilePool.pop() ?? createEntity();
+  const projEntityId = world.projectilePool.pop() ?? world.createEntity();
   sprite[projEntityId] = { ...template, currentFrame: 0 };
   position[projEntityId] = {
     x: position[playerEntityId].x,
@@ -42,9 +34,11 @@ export function spawnProjectile(
 
 // `viewWidth` is in world units. Projectiles only fly sideways.
 export function updateProjectiles(
+  world: World,
   cameraX: number,
   viewWidth: number,
 ): void {
+  const { collider, position, projectile, velocity } = world.stores;
   const margin = 200;
   for (const projId in projectile) {
     if (projectile[projId] && projectile[projId].active) {
@@ -55,7 +49,7 @@ export function updateProjectiles(
         ) {
           delete collider[Number(projId)];
           projectile[projId].active = false;
-          projectilePool.push(Number(projId));
+          world.projectilePool.push(Number(projId));
         }
       }
     }

@@ -1,6 +1,5 @@
 import { PLAYER } from "../config";
-import { entitiesWith } from "../ecs/query";
-import { position } from "../ecs/stores";
+import type { World } from "../ecs/world";
 import type { CameraState } from "../types";
 
 const NARROW_VIEWPORT_WIDTH = 768;
@@ -9,16 +8,18 @@ const DEAD_ZONE_NARROW = { left: 0.2, right: 0.35 };
 
 // `viewWidth` is in world units.
 export function updateCamera(
+  world: World,
   camera: CameraState,
   viewWidth: number,
 ): void {
-  const [playerEntityId] = entitiesWith("playerTag", "position");
+  const { position } = world.stores;
+  const [playerEntityId] = world.query("playerTag", "position");
   if (playerEntityId === undefined) return;
 
   // Clamp player to world bounds
   position[playerEntityId].x = Math.max(
     PLAYER.halfWidth,
-    Math.min(camera.worldWidth - PLAYER.halfWidth, position[playerEntityId].x),
+    Math.min(world.width - PLAYER.halfWidth, position[playerEntityId].x),
   );
 
   const deadZone = viewWidth < NARROW_VIEWPORT_WIDTH ? DEAD_ZONE_NARROW : DEAD_ZONE_WIDE;
@@ -33,5 +34,5 @@ export function updateCamera(
   }
 
   // Clamp camera to world bounds
-  camera.x = Math.max(0, Math.min(camera.worldWidth - viewWidth, camera.x));
+  camera.x = Math.max(0, Math.min(world.width - viewWidth, camera.x));
 }

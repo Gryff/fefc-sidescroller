@@ -1,26 +1,24 @@
 import { INVULNERABILITY } from "../config";
-import { entitiesWith } from "../ecs/query";
-import {
-  bossTag,
-  collider,
-  collisionEvents,
-  damage,
-  destroyEntity,
-  enemyTag,
-  health,
-  invulnerable,
-  playerTag,
-  projectile,
-  projectilePool,
-} from "../ecs/stores";
+import type { World } from "../ecs/world";
 import type { GameEvent } from "../game-events";
 
 // Projectile hits come before contact hits.
-export function updateHealthDamage(): GameEvent[] {
+export function updateHealthDamage(world: World): GameEvent[] {
+  const {
+    bossTag,
+    collider,
+    collisionEvents,
+    damage,
+    enemyTag,
+    health,
+    invulnerable,
+    playerTag,
+    projectile,
+  } = world.stores;
   const events: GameEvent[] = [];
 
   // Projectile → enemy damage
-  const projectiles = entitiesWith("projectile", "collisionEvents");
+  const projectiles = world.query("projectile", "collisionEvents");
   for (const projId of projectiles) {
     if (!projectile[projId].active) continue;
 
@@ -34,20 +32,20 @@ export function updateHealthDamage(): GameEvent[] {
         health[otherId].current -= 1;
         if (health[otherId].current <= 0) {
           died = true;
-          destroyEntity(otherId);
+          world.destroyEntity(otherId);
         }
       }
       events.push({ type: "hit", target, died });
 
       delete collider[projId];
       projectile[projId].active = false;
-      projectilePool.push(projId);
+      world.projectilePool.push(projId);
       break;
     }
   }
 
   // Contact → player damage (driven by `damage` component)
-  const dealers = entitiesWith("damage", "collisionEvents");
+  const dealers = world.query("damage", "collisionEvents");
   for (const dealerId of dealers) {
     for (const otherId of collisionEvents[dealerId].collidingWith) {
       if (!(otherId in playerTag)) continue;

@@ -10,25 +10,7 @@ import {
   PICKUP_VISUAL,
   SPIKES,
 } from "../config";
-import {
-  bossTag,
-  collider,
-  createEntity,
-  damage,
-  enemyTag,
-  flying,
-  health,
-  input,
-  obstacleTag,
-  patrolAI,
-  pickup,
-  pickupTag,
-  playerTag,
-  position,
-  solid,
-  sprite,
-  velocity,
-} from "./stores";
+import type { World } from "./world";
 
 export interface BossConfig {
   sprite: string;
@@ -59,8 +41,9 @@ export interface SpikeConfig {
 
 // Static, indestructible, walk-through-but-painful. No velocity, no health,
 // no solid. A single static frame for now; animation is a follow-up.
-export async function createSpike(config: SpikeConfig): Promise<void> {
-  const id = createEntity();
+export async function createSpike(world: World, config: SpikeConfig): Promise<void> {
+  const { collider, damage, obstacleTag, position, sprite } = world.stores;
+  const id = world.createEntity();
 
   const spikeSprite = await createSprite(
     SPIKES.sprite,
@@ -97,8 +80,9 @@ export interface PickupConfig {
 // Collectible. Static, no health, no velocity, no solid — it sits in the world
 // until the player overlaps it, then the pickup system applies its effect and
 // destroys it. Coins use the donut sprite; health pickups reuse it for now.
-export async function createPickup(config: PickupConfig): Promise<void> {
-  const id = createEntity();
+export async function createPickup(world: World, config: PickupConfig): Promise<void> {
+  const { collider, pickup, pickupTag, position, sprite } = world.stores;
+  const id = world.createEntity();
 
   const pickupSprite = await createSprite(
     PICKUP_VISUAL.sprite,
@@ -126,12 +110,14 @@ export async function createPickup(config: PickupConfig): Promise<void> {
 }
 
 export function createPlatform(
+  world: World,
   x: number,
   y: number,
   width: number,
   height: number,
 ): void {
-  const id = createEntity();
+  const { collider, position, solid } = world.stores;
+  const id = world.createEntity();
   position[id] = { x, y };
   collider[id] = {
     width,
@@ -144,8 +130,17 @@ export function createPlatform(
   solid[id] = true;
 }
 
-export async function createBoss(config: BossConfig): Promise<void> {
-  const id = createEntity();
+export async function createBoss(world: World, config: BossConfig): Promise<void> {
+  const {
+    bossTag,
+    collider,
+    damage,
+    enemyTag,
+    health,
+    position,
+    sprite,
+  } = world.stores;
+  const id = world.createEntity();
   sprite[id] = await createAnimatedSprite(
     [config.sprite],
     config.spriteWidth,
@@ -172,8 +167,19 @@ export async function createBoss(config: BossConfig): Promise<void> {
   damage[id] = { amount: config.damage };
 }
 
-export async function createWalker(config: WalkerConfig): Promise<void> {
-  const id = createEntity();
+export async function createWalker(world: World, config: WalkerConfig): Promise<void> {
+  const {
+    collider,
+    damage,
+    enemyTag,
+    flying,
+    health,
+    patrolAI,
+    position,
+    sprite,
+    velocity,
+  } = world.stores;
+  const id = world.createEntity();
 
   const walkerSprite = await createAnimatedSprite(
     [
@@ -214,8 +220,20 @@ export async function createWalker(config: WalkerConfig): Promise<void> {
   }
 }
 
-export async function createAssetPackPlayer(spawn: { x: number; y: number }): Promise<void> {
-  const entityId = createEntity();
+export async function createAssetPackPlayer(
+  world: World,
+  spawn: { x: number; y: number },
+): Promise<void> {
+  const {
+    collider,
+    health,
+    input,
+    playerTag,
+    position,
+    sprite,
+    velocity,
+  } = world.stores;
+  const entityId = world.createEntity();
 
   const playerSprite = await createAnimatedSprite(
     [

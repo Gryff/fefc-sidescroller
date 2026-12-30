@@ -15,7 +15,7 @@ Make the game fair, playable on a phone, and more than one level long. Working o
 - Never weaken or delete a test to get green. When an API goes away, move its behavioural assertions to the replacement. Prove that new tests can fail.
 - No new dependencies. Match the existing style; prefer the simplest thing.
 - Update docs that describe current behaviour (`spec.md`, `audio.md`, `level-design-research.md`, the playtest skill) if your change makes them wrong, and remove "To Fix" items you fixed. `meta/plans/*` and the older relay files are history: leave them.
-- Stop only processes you started, by PID. Scratch files stay out of the repo. Before deleting something you did not create, look at what it holds.
+- Stop only processes you started, by PID. Scratch files stay out of the repo, in a new subfolder of the scratch directory named after your leg; do not overwrite other files there. Before deleting something you did not create, look at what it holds.
 - Report honestly: say what you did not verify.
 - Append a short leg entry: changed, decisions and why, how verified, advice for the next runner. Set your row's status to `ready for lead`.
 
@@ -27,7 +27,7 @@ Make the game fair, playable on a phone, and more than one level long. Working o
 | 2 | Crisp sprites | done |
 | 3 | Resize and rotation | done |
 | 4 | Level parser | done |
-| 5 | `World` class | todo |
+| 5 | `World` class | done |
 | 6 | Start menu, pause, controls shown | todo |
 | 7 | Level progression and level 2 | todo |
 | 8 | Speed and damage power-ups | todo |
@@ -71,7 +71,6 @@ Fresh eyes on the whole diff against `origin/main`, then a full browser playtest
 - Nobody has listened to the audio, or tried a real phone, Safari or Firefox. Only the user can.
 - The second spike in level 1 (x 1450) cannot be cleared by a running jump from the platform before it (0 of 19): the player must drop to the ground first. Moving the spike or platform would fix it (leg 7).
 - The coins at x 850 and x 1600 can in practice only be taken by turning back, as each floats over a platform just after a spike (leg 1 log).
-- If the window is resized while a restart is loading, the canvas is blank until the level is ready, as nothing is drawn in that phase. Only visible if images load slowly; seen with a 150 ms delay per image. Leg 5 could fix it by drawing the old `World` until the new one is ready (leg 3).
 - The canvas has a 20 px top margin and a 3 px border, so its lowest 23 px are always cut off by the window. Nothing important is there, but short phones could use the space (leg 3, not new).
 - The background strip has visible seams where its three pictures meet (seen in leg 2, not new).
 - A level file that fails to load leaves an empty page with the error only in the browser console (leg 4; the retry is in leg 7).
@@ -122,3 +121,13 @@ Fresh eyes on the whole diff against `origin/main`, then a full browser playtest
 - **Verified in the browser** (desktop, 1280x720): a bot won level 1 with full health, and Enter restarted it. A wrong field, a 404 and a non-JSON file each gave the readable error. A walker at speed 0.4 and range 20 patrolled between 20 above and 20 below its start; without the tag it sank. No page errors in the valid levels. Typecheck, lint (no warnings), tests and build pass.
 - **Not verified:** touch, as no input or drawing code changed.
 - **Next runner:** `loadLevel` returns plain data and `spawnLevel` never changes it, so one `LevelData` can be spawned again. **Leg 8:** add a new pickup kind in `level-schema.ts` and in the parser's `oneOf` list; the compiler does not notice if only the parser is missing it, but parsing the level file does.
+
+### Leg 5: `World` class
+- **Design:** `ecs/world.ts` holds `World`: `width`, typed `stores`, `projectilePool`, `createEntity`, `destroyEntity` and `query`. `ecs/stores.ts`, `ecs/query.ts`, `WORLD` and `setWorld` are gone. Systems and spawn helpers take a `World` first. `spawnLevel` builds and returns a new one. `GameState.world` is the current World; `restartGame(state, buildWorld)` puts the new World and a fresh state in place in one step, once the level is built. Input handlers read `state.world` on every event.
+- **Changed for players:** during a slow restart the old level and its overlay stay on screen, also after a resize. After a failed one the old level is still there, not an empty one, and restarting again works.
+- **Decisions:** while restarting, the old level is drawn but stands still, as before; only the camera is kept in range. New `state.outcome` holds "won" or "lost" until the restart is done, so the overlay stays up in the "restarting" phase. `camera.worldWidth` is gone, as `world.width` replaces it. On the dev server only, `main.ts` sets `window.__game` to the `GameState`; the playtest skill uses it.
+- **Tests:** 376 (369 before). No assertion was dropped. Eight names changed: four `entitiesWith` tests are now `World.query` in `world.test.ts`, the level width test and three restart tests were reworded and check more. The other seven are new: `World` itself, drawing and the camera while restarting, and input after a swap. Five deliberate breaks each made a test fail.
+- **Verified against the last commit:** the same scripted bot, stepped frame by frame on a fixed clock at 1280x720, gave identical stores in all 3,754 frames and identical canvas pixels in all 187 sampled frames, through loss, win, loss and win with restarts between.
+- **Verified with real keys (1280x720) and emulated touch (844x390):** loss, failed restart, retry, win, slow restart with a resize (touch: a rotation) and a second restart press during it, moving and firing after the swap, another loss and restart. No page errors except the logged forced failure. Looked at the screenshots. The production bundle has no `__game` and starts without errors. Typecheck, lint (no warnings), tests and build pass.
+- **Not verified:** a restart that fails because of the network (the image decoding was made to fail or wait), real phones, other browsers.
+- **Next runner (leg 6):** a new phase must be handled in `game-loop.ts`: only "restarting" skips `update` today. Keep timers in the World or `GameState`, so a restart clears them. **Leg 7:** `restartGame` resets the score through `createGameState`, so carrying it over needs a change there; `buildWorld` can build any level. `outcome` is cleared only when the new World is ready.

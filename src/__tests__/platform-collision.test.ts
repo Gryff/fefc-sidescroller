@@ -1,15 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { COLLISION_LAYER, COLLISION_MASK } from "../config";
-import {
-  collider,
-  createEntity,
-  grounded,
-  position,
-  resetStores,
-  solid,
-  velocity,
-} from "../ecs/stores";
+import { World } from "../ecs/world";
 import { updatePlatformCollision } from "../systems/platform-collision";
+
+let world = new World(3200);
+let { collider, grounded, position, solid, velocity } = world.stores;
 
 function spawnDynamic(
   x: number,
@@ -20,7 +15,7 @@ function spawnDynamic(
   vy = 0,
   mask: number = COLLISION_MASK.PLAYER,
 ): number {
-  const id = createEntity();
+  const id = world.createEntity();
   position[id] = { x, y };
   velocity[id] = { x: vx, y: vy };
   collider[id] = {
@@ -40,7 +35,7 @@ function spawnPlatform(
   width: number,
   height: number,
 ): number {
-  const id = createEntity();
+  const id = world.createEntity();
   position[id] = { x, y };
   collider[id] = {
     width,
@@ -56,14 +51,15 @@ function spawnPlatform(
 
 describe("updatePlatformCollision", () => {
   beforeEach(() => {
-    resetStores();
+    world = new World(3200);
+    ({ collider, grounded, position, solid, velocity } = world.stores);
   });
 
   it("snaps entity to platform top when landing from above", () => {
     spawnPlatform(200, 200, 100, 20); // top at y=190
     const entity = spawnDynamic(200, 180, 40, 40, 0, 5); // bottom at y=200 (overlap 10)
 
-    updatePlatformCollision();
+    updatePlatformCollision(world);
 
     expect(position[entity].y).toBe(170); // bottom now at y=190
     expect(velocity[entity].y).toBe(0);
@@ -74,7 +70,7 @@ describe("updatePlatformCollision", () => {
     spawnPlatform(200, 200, 100, 20);
     const entity = spawnDynamic(200, 100, 40, 40, 0, 5);
 
-    updatePlatformCollision();
+    updatePlatformCollision(world);
 
     expect(position[entity].x).toBe(200);
     expect(position[entity].y).toBe(100);
@@ -86,7 +82,7 @@ describe("updatePlatformCollision", () => {
     spawnPlatform(200, 100, 100, 20); // bottom at y=110
     const entity = spawnDynamic(200, 120, 40, 40, 0, -5); // top at y=100 (overlap 10)
 
-    updatePlatformCollision();
+    updatePlatformCollision(world);
 
     expect(position[entity].y).toBe(130); // top now at y=110
     expect(velocity[entity].y).toBe(0);
@@ -97,7 +93,7 @@ describe("updatePlatformCollision", () => {
     spawnPlatform(200, 100, 40, 100); // left at x=180
     const entity = spawnDynamic(170, 100, 40, 40, 3, 0); // right at x=190 (overlap 10)
 
-    updatePlatformCollision();
+    updatePlatformCollision(world);
 
     expect(position[entity].x).toBe(160); // right now at x=180
     expect(velocity[entity].x).toBe(0);
@@ -107,7 +103,7 @@ describe("updatePlatformCollision", () => {
     spawnPlatform(200, 100, 40, 100); // right at x=220
     const entity = spawnDynamic(230, 100, 40, 40, -3, 0); // left at x=210 (overlap 10)
 
-    updatePlatformCollision();
+    updatePlatformCollision(world);
 
     expect(position[entity].x).toBe(240); // left now at x=220
     expect(velocity[entity].x).toBe(0);
@@ -123,7 +119,7 @@ describe("updatePlatformCollision", () => {
     const hEntity = spawnDynamic(155, 160, 40, 40, 0, 0);
     // pushLeft=25, pushUp=30
 
-    updatePlatformCollision();
+    updatePlatformCollision(world);
 
     expect(position[vEntity].y).toBe(130); // moved up by 25
     expect(position[vEntity].x).toBe(160); // x untouched
@@ -143,7 +139,7 @@ describe("updatePlatformCollision", () => {
       COLLISION_MASK.PROJECTILE, // no PLATFORM bit
     );
 
-    updatePlatformCollision();
+    updatePlatformCollision(world);
 
     expect(position[proj].y).toBe(180);
     expect(velocity[proj].y).toBe(5);
@@ -155,7 +151,7 @@ describe("updatePlatformCollision", () => {
     spawnPlatform(200, 200, 100, 20); // upper, top=190
     const entity = spawnDynamic(200, 180, 40, 40, 0, 5); // overlapping upper by 10
 
-    updatePlatformCollision();
+    updatePlatformCollision(world);
 
     expect(position[entity].y).toBe(170); // bottom at upper top
     expect(velocity[entity].y).toBe(0);
@@ -168,7 +164,7 @@ describe("updatePlatformCollision", () => {
     const entity = spawnDynamic(500, 180, 40, 40);
     grounded[entity] = true;
 
-    updatePlatformCollision();
+    updatePlatformCollision(world);
 
     expect(grounded[entity]).toBeUndefined();
   });
@@ -179,7 +175,7 @@ describe("updatePlatformCollision", () => {
     const colliderBefore = { ...collider[platform] };
     spawnDynamic(200, 180, 40, 40, 0, 5);
 
-    updatePlatformCollision();
+    updatePlatformCollision(world);
 
     expect(position[platform]).toEqual(before);
     expect(collider[platform]).toEqual(colliderBefore);

@@ -23,15 +23,18 @@ In Claude Code cloud sessions, Playwright and Chromium are already installed: `r
 
 ## Reading the game state
 
-On the dev server (not the production build), a page can import the live ECS stores. Read them to decide what to do and to check results; use real key and touch events to play.
+On the dev server, `window.__game` is the live `GameState`: score, phase, camera and the current `World`. It is not in production builds. Read it to decide what to do and to check results; use real key and touch events to play.
 
 ```js
-const state = () => page.evaluate(async () => {
-  const s = await import("/src/ecs/stores.ts");
+const state = () => page.evaluate(() => {
+  const { world, phase, score } = window.__game;
+  const s = world.stores;
   const at = (id) => ({ ...s.position[id], hp: s.health[id]?.current });
   const all = (store) => Object.keys(store).map(at);
   const [player] = Object.keys(s.playerTag);
   return {
+    phase, // "playing", "won", "lost" or "restarting"
+    score,
     me: at(player),
     onGround: player in s.grounded,
     anim: s.sprite[player].currentAnimation,
@@ -43,7 +46,13 @@ const state = () => page.evaluate(async () => {
 });
 ```
 
-World y is 0 for an entity on the ground and negative above it, at any window size. Score and phase are not in the stores. Check them in a screenshot.
+`page.goto` returns before the game has loaded, so wait for `window.__game` first. A restart replaces `world`, so read it from `__game` each time.
+
+World y is 0 for an entity on the ground and negative above it, at any window size.
+
+To test a slow or failed restart, wrap `HTMLImageElement.prototype.decode` in `addInitScript` and make it wait or throw.
+
+To check that a refactor changes nothing, replace `requestAnimationFrame` in `addInitScript` and call the frames yourself with fixed times. The same bot then gives the same run in two versions, so states and `canvas.toDataURL()` can be compared exactly.
 
 ## A bot that wins level 1
 

@@ -10,7 +10,7 @@ When this was written, the game had a clean ECS architecture but **no real conce
 - ~~**Ground is a flat line** — `canvasHeight - 200`, no platforms or terrain.~~ ✅ Platforms + `platform-collision` system implemented, spawned from level data.
 - ~~**No health/damage** — collisions are detected but have no consequence.~~ ✅ Health + damage system implemented.
 - ~~**One hardcoded boss** — placed at `canvas.width / 1.5` in screen coords.~~ ✅ Boss placed in world coords by the level file.
-- ~~**No world bounds** — the play area is effectively the canvas width.~~ ✅ `WORLD.width`, set from the level file, with camera clamping.
+- ~~**No world bounds** — the play area is effectively the canvas width.~~ ✅ `World.width`, set from the level file, with camera clamping.
 
 ---
 
@@ -49,7 +49,7 @@ All added, in `src/components/components.ts`:
 | ~~`pickup-collection`~~ | ~~Detects player overlap with pickups, applies effect, removes entity~~ ✅ Done, in `pickups.ts` |
 | ~~`enemy-ai`~~ | ~~Drives patrol behavior (walk back and forth within range)~~ ✅ Done |
 | ~~`camera`~~ | ~~Follows player through the world, replaces current `scrolling.ts`~~ ✅ Done |
-| ~~`level-loader`~~ | ~~Reads JSON, spawns all entities into ECS stores~~ ✅ Done, in `src/level/level-loader.ts` (platform, boss, walker, obstacle and pickup types) |
+| ~~`level-loader`~~ | ~~Reads JSON, spawns all entities into a new `World`~~ ✅ Done, in `src/level/level-loader.ts` (platform, boss, walker, obstacle and pickup types) |
 
 ---
 
@@ -197,7 +197,7 @@ Built in layers, each one testable independently:
 
 ✅ Implemented in `src/__tests__/platform-collision.test.ts` — all 10 cases below are covered.
 
-Platform collision is the first system with a **resolution phase**, so it warrants thorough unit tests. Use the existing vitest pattern (see `src/__tests__/collision.test.ts`): reset stores, create entities, invoke the system directly, assert on store state.
+Platform collision is the first system with a **resolution phase**, so it warrants thorough unit tests. Use the existing vitest pattern (see `src/__tests__/collision.test.ts`): make a new `World`, create entities, invoke the system directly, assert on store state.
 
 ### `platform-collision.test.ts` cases
 

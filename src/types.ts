@@ -1,5 +1,6 @@
 import type { GameAudio } from "./audio";
 import type { Sprite } from "./components/components";
+import type { World } from "./ecs/world";
 import type { View } from "./rendering/view";
 
 export interface PlayerState {
@@ -11,7 +12,6 @@ export interface PlayerState {
 
 export interface CameraState {
   x: number;
-  worldWidth: number;
 }
 
 export interface JoystickState {
@@ -37,11 +37,14 @@ export type GameOutcome = "won" | "lost";
 export type GamePhase = "playing" | GameOutcome | "restarting";
 
 export interface GameState {
+  world: World;
   player: PlayerState;
   camera: CameraState;
   joystick: JoystickState;
   fireButton: FireButtonState;
   phase: GamePhase;
+  // Set from the end until a restart is ready, so the overlay stays up.
+  outcome: GameOutcome | null;
   score: number;
 }
 

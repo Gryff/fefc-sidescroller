@@ -1,4 +1,3 @@
-import { setWorld } from "../config";
 import {
   createAssetPackPlayer,
   createBoss,
@@ -7,6 +6,7 @@ import {
   createSpike,
   createWalker,
 } from "../ecs/entities";
+import { World } from "../ecs/world";
 import { parseLevel } from "./level-parser";
 import type { LevelData } from "./level-schema";
 
@@ -21,31 +21,33 @@ export async function loadLevel(path: string): Promise<LevelData> {
   }
 }
 
-export async function spawnLevel(data: LevelData): Promise<void> {
-  setWorld({ width: data.world.width });
+// Builds the level in a World of its own, so a failure affects nothing else.
+export async function spawnLevel(data: LevelData): Promise<World> {
+  const world = new World(data.world.width);
 
-  await createAssetPackPlayer(data.playerSpawn);
+  await createAssetPackPlayer(world, data.playerSpawn);
 
   for (const entity of data.entities) {
     switch (entity.type) {
       case "platform":
-        createPlatform(entity.x, entity.y, entity.width, entity.height);
+        createPlatform(world, entity.x, entity.y, entity.width, entity.height);
         break;
       case "boss":
-        await createBoss(entity);
+        await createBoss(world, entity);
         break;
       case "enemy":
-        await createWalker({ ...entity, ...entity.patrol });
+        await createWalker(world, { ...entity, ...entity.patrol });
         break;
       case "obstacle":
-        await createSpike(entity);
+        await createSpike(world, entity);
         break;
       case "pickup":
-        await createPickup({ ...entity, kind: entity.subtype });
+        await createPickup(world, { ...entity, kind: entity.subtype });
         break;
       default:
         // Fails to compile if an entity type is not handled above.
         entity satisfies never;
     }
   }
+  return world;
 }

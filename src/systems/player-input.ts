@@ -1,10 +1,13 @@
 import { PLAYER } from "../config";
-import { entitiesWith } from "../ecs/query";
-import { input, velocity } from "../ecs/stores";
+import type { World } from "../ecs/world";
 import type { PlayerState } from "../types";
 
-export function updatePlayerInput(playerState: PlayerState): void {
-  const [playerEntityId] = entitiesWith("playerTag", "velocity", "input");
+export function updatePlayerInput(
+  world: World,
+  playerState: PlayerState,
+): void {
+  const { input, velocity } = world.stores;
+  const [playerEntityId] = world.query("playerTag", "velocity", "input");
   if (playerEntityId === undefined) return;
 
   playerState.isMoving = false;

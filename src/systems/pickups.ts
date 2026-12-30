@@ -1,20 +1,14 @@
-import { entitiesWith } from "../ecs/query";
-import {
-  collisionEvents,
-  destroyEntity,
-  health,
-  pickup,
-  playerTag,
-} from "../ecs/stores";
+import type { World } from "../ecs/world";
 import type { GameEvent } from "../game-events";
 
 // Player → pickup collection. Mirrors the projectile → enemy block in
 // updateHealthDamage: scan entities carrying a pickup that registered a
 // collision, and if the player is among them, apply the effect and destroy it.
-export function updatePickups(): GameEvent[] {
+export function updatePickups(world: World): GameEvent[] {
+  const { collisionEvents, health, pickup, playerTag } = world.stores;
   const events: GameEvent[] = [];
 
-  const pickups = entitiesWith("pickup", "collisionEvents");
+  const pickups = world.query("pickup", "collisionEvents");
   for (const pickupId of pickups) {
     for (const otherId of collisionEvents[pickupId].collidingWith) {
       if (!(otherId in playerTag)) continue;
@@ -28,7 +22,7 @@ export function updatePickups(): GameEvent[] {
         events.push({ type: "pickup", kind, value });
       }
 
-      destroyEntity(pickupId);
+      world.destroyEntity(pickupId);
       break;
     }
   }

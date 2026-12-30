@@ -7,23 +7,16 @@ import {
   INVULNERABILITY,
   JOYSTICK,
 } from "../config";
-import { entitiesWith } from "../ecs/query";
-import { isGameOver } from "../game-phase";
+import type { World } from "../ecs/world";
 import type { GameAssets, GameContext, GameState } from "../types";
-import {
-  collider,
-  health,
-  invulnerable,
-  position,
-  projectile,
-  sprite,
-} from "../ecs/stores";
 import { drawOverlay } from "./overlay";
 
 function drawSprite(
   ctx: CanvasRenderingContext2D,
+  world: World,
   entityId: EntityId,
 ): void {
+  const { invulnerable, position, sprite } = world.stores;
   const spriteData = sprite[entityId];
   const pos = position[entityId];
   if (!spriteData || !spriteData.image.complete || !pos) return;
@@ -82,6 +75,8 @@ export function render(
   assets: GameAssets,
 ): void {
   const { ctx, view, isTouchDevice } = gameCtx;
+  const { world } = state;
+  const { collider, health, position, projectile, sprite } = world.stores;
 
   ctx.clearRect(0, 0, view.width, view.height);
 
@@ -90,7 +85,7 @@ export function render(
   if (assets.backgroundImage.complete) {
     const sourceWidth = assets.backgroundImage.width / BACKGROUND.sourceWidthDivisor;
     const maxSourceOffset = assets.backgroundImage.width - sourceWidth;
-    const maxCameraX = state.camera.worldWidth - view.worldWidth;
+    const maxCameraX = world.width - view.worldWidth;
     const backgroundSourceX = maxCameraX > 0
       ? (state.camera.x / maxCameraX) * maxSourceOffset
       : 0;
@@ -162,7 +157,7 @@ export function render(
   ctx.fillStyle = "#6b4423";
   ctx.strokeStyle = "#3d2613";
   ctx.lineWidth = 2;
-  for (const id of entitiesWith("solid", "position", "collider")) {
+  for (const id of world.query("solid", "position", "collider")) {
     const p = position[id];
     const c = collider[id];
     const x = p.x + c.offsetX - c.width / 2;
@@ -172,12 +167,12 @@ export function render(
   }
   ctx.restore();
 
-  for (const id of entitiesWith("playerTag", "sprite")) {
-    drawSprite(ctx, id);
+  for (const id of world.query("playerTag", "sprite")) {
+    drawSprite(ctx, world, id);
   }
-  for (const id of entitiesWith("enemyTag")) {
+  for (const id of world.query("enemyTag")) {
     if (id in sprite) {
-      drawSprite(ctx, id);
+      drawSprite(ctx, world, id);
     } else if (id in collider && id in position) {
       const p = position[id];
       const c = collider[id];
@@ -194,24 +189,24 @@ export function render(
   }
 
   // Obstacles (spikes)
-  for (const id of entitiesWith("obstacleTag", "sprite")) {
-    drawSprite(ctx, id);
+  for (const id of world.query("obstacleTag", "sprite")) {
+    drawSprite(ctx, world, id);
   }
 
   // Pickups (coins, health)
-  for (const id of entitiesWith("pickupTag", "sprite")) {
-    drawSprite(ctx, id);
+  for (const id of world.query("pickupTag", "sprite")) {
+    drawSprite(ctx, world, id);
   }
 
   // Projectiles
   for (const projId in projectile) {
     if (projectile[projId] && projectile[projId].active) {
-      drawSprite(ctx, Number(projId));
+      drawSprite(ctx, world, Number(projId));
     }
   }
 
   // Health bars — floating above any entity with health
-  for (const id of entitiesWith("health", "position", "collider")) {
+  for (const id of world.query("health", "position", "collider")) {
     const h = health[id];
     const p = position[id];
     const c = collider[id];
@@ -237,7 +232,7 @@ export function render(
     ctx.save();
     ctx.strokeStyle = "lime";
     ctx.lineWidth = 2;
-    for (const id of entitiesWith("position", "collider")) {
+    for (const id of world.query("position", "collider")) {
       const pos = position[id];
       const col = collider[id];
       const left = pos.x + col.offsetX - col.width / 2;
@@ -263,7 +258,7 @@ export function render(
   ctx.restore();
 
   // Win / lose overlay, on top of everything
-  if (isGameOver(state.phase)) {
-    drawOverlay(gameCtx, state.phase, state.score);
+  if (state.outcome) {
+    drawOverlay(gameCtx, state.outcome, state.score);
   }
 }

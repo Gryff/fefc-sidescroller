@@ -1,5 +1,3 @@
-import { entitiesWith } from "../ecs/query";
-import { input } from "../ecs/stores";
 import { isGameOver } from "../game-phase";
 import type { GameState } from "../types";
 
@@ -8,7 +6,8 @@ export function isRestartKey(code: string, repeat: boolean): boolean {
   return !repeat && (code === "Enter" || code === "NumpadEnter");
 }
 
-// Handlers must read nested state through `state`: a restart replaces it.
+// Handlers must read nested state, the World included, through `state`: a
+// restart replaces it.
 export function setupKeyboardInput(
   state: GameState,
   onRestart: () => void,
@@ -20,7 +19,9 @@ export function setupKeyboardInput(
     }
     if (state.phase !== "playing") return;
 
-    const [playerEntityId] = entitiesWith("playerTag", "input");
+    const { world } = state;
+    const { input } = world.stores;
+    const [playerEntityId] = world.query("playerTag", "input");
     if (playerEntityId === undefined) return;
     if (event.code === "ArrowLeft" || event.code === "KeyA") {
       input[playerEntityId].left = true;
@@ -37,7 +38,9 @@ export function setupKeyboardInput(
   });
 
   window.addEventListener("keyup", (event) => {
-    const [playerEntityId] = entitiesWith("playerTag", "input");
+    const { world } = state;
+    const { input } = world.stores;
+    const [playerEntityId] = world.query("playerTag", "input");
     if (playerEntityId === undefined) return;
     if (event.code === "ArrowLeft" || event.code === "KeyA") {
       input[playerEntityId].left = false;

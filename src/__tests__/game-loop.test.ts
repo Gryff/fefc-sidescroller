@@ -5,28 +5,27 @@ import {
   COLLISION_LAYER,
   COLLISION_MASK,
 } from "../config";
-import {
+import { World } from "../ecs/world";
+import { startGameLoop } from "../game-loop";
+import { createGameState, restartGame } from "../game-state";
+import { setupKeyboardInput } from "../input/keyboard";
+import { render } from "../rendering/renderer";
+import { computeView } from "../rendering/view";
+import type { GameAssets, GameContext, GameState } from "../types";
+
+let world = new World(3200);
+let {
   bossTag,
-  collider,
-  createEntity,
   damage,
   enemyTag,
   health,
   input,
   pickup,
-  playerTag,
   position,
   projectile,
-  projectilePool,
-  resetStores,
   sprite,
   velocity,
-} from "../ecs/stores";
-import { startGameLoop } from "../game-loop";
-import { createGameState, restartGame } from "../game-state";
-import { setupKeyboardInput } from "../input/keyboard";
-import { computeView } from "../rendering/view";
-import type { GameAssets, GameContext, GameState } from "../types";
+} = world.stores;
 
 vi.mock("../rendering/renderer", () => ({ render: vi.fn() }));
 
@@ -46,8 +45,13 @@ function tick(count = 1): void {
   for (let i = 0; i < count; i++) nextFrame((now += FRAME_MS));
 }
 
-function spawn(layer: keyof typeof COLLISION_LAYER, x: number): number {
-  const id = createEntity();
+function spawn(
+  layer: keyof typeof COLLISION_LAYER,
+  x: number,
+  into = world,
+): number {
+  const { collider, position } = into.stores;
+  const id = into.createEntity();
   position[id] = { x, y: 0 };
   collider[id] = {
     width: 20,
@@ -57,6 +61,15 @@ function spawn(layer: keyof typeof COLLISION_LAYER, x: number): number {
     layer: COLLISION_LAYER[layer],
     mask: COLLISION_MASK[layer],
   };
+  return id;
+}
+
+function spawnPlayer(into: World): number {
+  const { input, playerTag, velocity } = into.stores;
+  const id = spawn("PLAYER", PLAYER_X, into);
+  playerTag[id] = true;
+  velocity[id] = { x: 0, y: 0 };
+  input[id] = { left: false, right: false, up: false, fire: false };
   return id;
 }
 
@@ -71,22 +84,30 @@ function spawnShotEnemy(hp: number): number {
 const sounds = () => playSfx.mock.calls.map(([name]) => name);
 
 beforeEach(() => {
-  resetStores();
-  projectilePool.length = 0;
+  world = new World(3200);
+  ({
+    bossTag,
+    damage,
+    enemyTag,
+    health,
+    input,
+    pickup,
+    position,
+    projectile,
+    sprite,
+    velocity,
+  } = world.stores);
   vi.spyOn(console, "log").mockImplementation(() => {});
   vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
     nextFrame = callback;
     return 0;
   });
 
-  playerId = spawn("PLAYER", PLAYER_X);
-  playerTag[playerId] = true;
-  velocity[playerId] = { x: 0, y: 0 };
-  input[playerId] = { left: false, right: false, up: false, fire: false };
+  playerId = spawnPlayer(world);
   health[playerId] = { current: 2, max: 5 };
 
   now = 0;
-  state = createGameState();
+  state = createGameState(world);
   playSfx.mockClear();
   playMusic.mockClear();
   gameCtx = {
@@ -166,6 +187,33 @@ describe("game loop sounds", () => {
   });
 });
 
+describe("game loop while restarting", () => {
+  it("keeps drawing the old level, which stands still", () => {
+    velocity[playerId].x = 3;
+    input[playerId].right = true;
+    const before = structuredClone(world.stores);
+    state.phase = "restarting";
+    vi.mocked(render).mockClear();
+
+    tick(5);
+
+    expect(render).toHaveBeenCalledTimes(5);
+    expect(world.stores).toEqual(before);
+  });
+
+  it("keeps the camera inside the level when the window gets wider", () => {
+    position[playerId].x = 3100;
+    tick();
+    expect(state.camera.x).toBe(3200 - 1280);
+    state.phase = "restarting";
+
+    Object.assign(gameCtx.view, computeView(2000, 720));
+    tick();
+
+    expect(state.camera.x).toBe(3200 - 2000);
+  });
+});
+
 describe("game loop event order", () => {
   it("plays the sounds of one tick in order, each once, before the jingle", () => {
     tick(); // on the ground, so the player can jump
@@ -208,7 +256,8 @@ describe("firing", () => {
   let press: (code: string, repeat?: boolean) => void;
   let release: (code: string) => void;
   const shots = () => sounds().filter((name) => name === "shoot").length;
-  const projectiles = () => Object.keys(projectile).length;
+  const projectiles = () =>
+    Object.keys(state.world.stores.projectile).length;
 
   beforeEach(() => {
     const handlers: Record<string, (event: unknown) => void> = {};
@@ -263,11 +312,11 @@ describe("firing", () => {
   it("makes no sound and keeps the pooled id if the image is not loaded", () => {
     const image = gameCtx.projectileSpriteTemplate.image as { complete: boolean };
     image.complete = false;
-    projectilePool.push(99);
+    world.projectilePool.push(99);
     press("Space");
     tick();
     expect(sounds()).toEqual([]);
-    expect(projectilePool).toEqual([99]);
+    expect(world.projectilePool).toEqual([99]);
   });
 
   it.each(["won", "lost"] as const)(
@@ -290,17 +339,24 @@ describe("firing", () => {
 
       await restartGame(state, () => {
         press("Space", true); // still held while the level loads
-        const id = spawn("PLAYER", PLAYER_X);
-        playerTag[id] = true;
-        velocity[id] = { x: 0, y: 0 };
-        input[id] = { left: false, right: false, up: false, fire: false };
+        const next = new World(3200);
+        spawnPlayer(next);
         press("Space", true);
-        return Promise.resolve();
+        return Promise.resolve(next);
       });
       expect(state.phase).toBe("playing");
       tick(5);
       expect(shots()).toBe(1);
       expect(projectiles()).toBe(0);
+
+      // The handlers now act on the new World.
+      press("ArrowRight");
+      press("Space");
+      expect(state.world.stores.input[0]).toMatchObject({ right: true, fire: true });
+      release("ArrowRight");
+      expect(state.world.stores.input[0].right).toBe(false);
+      tick();
+      expect(projectiles()).toBe(1);
     },
   );
 });
