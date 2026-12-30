@@ -8,6 +8,7 @@ import {
   setWorld,
 } from "../config";
 import {
+  bossTag,
   collider,
   damage,
   enemyTag,
@@ -112,6 +113,7 @@ describe("spawnLevel", () => {
     expect(health[bossId]).toEqual({ current: 8, max: 8 });
     expect(position[bossId]).toEqual({ x: 4000, y: groundY - 20 });
     expect(damage[bossId]).toEqual({ amount: 1 });
+    expect(bossTag[bossId]).toBe(true);
   });
 
   it("spawns walker enemy with patrol, damage, health, and enemy-layer collider", async () => {
@@ -134,6 +136,7 @@ describe("spawnLevel", () => {
     const walkerId = Number(Object.keys(enemyTag)[0]);
     expect(position[walkerId]).toEqual({ x: 1200, y: groundY });
     expect(velocity[walkerId]).toEqual({ x: 0, y: 0 });
+    expect(bossTag[walkerId]).toBeUndefined();
     expect(health[walkerId]).toEqual({ current: 2, max: 2 });
     expect(damage[walkerId]).toEqual({ amount: 1 });
     expect(patrolAI[walkerId]).toEqual({

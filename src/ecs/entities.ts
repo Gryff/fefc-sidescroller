@@ -10,6 +10,7 @@ import {
   SPIKES,
 } from "../config";
 import {
+  bossTag,
   collider,
   createEntity,
   damage,
@@ -146,6 +147,7 @@ export async function createBoss(config: BossConfig): Promise<void> {
   sprite[id] = await createSprite(config.sprite, config.spriteWidth, config.spriteHeight, config.frameCount);
   position[id] = { x: config.x, y: config.y };
   enemyTag[id] = true;
+  bossTag[id] = true;
   collider[id] = {
     ...COLLIDER_SIZE.BOSS,
     layer: COLLISION_LAYER.ENEMY,

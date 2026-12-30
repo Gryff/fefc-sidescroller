@@ -60,6 +60,7 @@ export type Projectile = Record<
 
 export type PlayerTag = Record<EntityId, true>;
 export type EnemyTag = Record<EntityId, true>;
+export type BossTag = Record<EntityId, true>;
 export type ObstacleTag = Record<EntityId, true>;
 export type PickupTag = Record<EntityId, true>;
 

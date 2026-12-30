@@ -1,5 +1,7 @@
 # Collision Detection
 
+> **Status:** all three phases are implemented; kept as a historical record. Differences: colliders are centred on `position` plus the offset; projectile hits and player damage are both in `health-damage.ts` (there is no `projectile-hits.ts`); platforms, obstacles and pickups have their own layers; `game-loop.ts` has the current system order; and the `entitiesWith()` issue is fixed.
+
 ## Context
 
 The game has zero collision detection between entities. The only spatial check is clamping the player's Y to `groundLevel` in `physics.ts`. Projectiles fly through the boss, the player walks through the boss, etc.
@@ -10,7 +12,7 @@ Simplest fit for the game. Sprites are axis-aligned rectangles, entity count is 
 
 ---
 
-## Status
+## Status (when written)
 
 **Phase 1 and Phase 2 are complete.**
 

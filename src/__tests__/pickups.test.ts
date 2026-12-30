@@ -22,6 +22,24 @@ describe("updatePickups", () => {
     return id;
   }
 
+  it.each([
+    ["coin", 10, { scoreDelta: 10, coinCollected: true, healthCollected: false }],
+    ["coin", 0, { scoreDelta: 0, coinCollected: true, healthCollected: false }],
+    ["health", 2, { scoreDelta: 0, coinCollected: false, healthCollected: true }],
+  ] as const)("reports a collected %s worth %i", (kind, value, expected) => {
+    const playerId = makePlayer();
+    const pickupId = createEntity();
+    pickup[pickupId] = { kind, value };
+    collisionEvents[pickupId] = { collidingWith: [playerId] };
+
+    expect(updatePickups()).toEqual(expected);
+    expect(updatePickups()).toEqual({
+      scoreDelta: 0,
+      coinCollected: false,
+      healthCollected: false,
+    });
+  });
+
   it("adds a coin's value to the score and destroys the coin", () => {
     const playerId = makePlayer();
     const coinId = createEntity();

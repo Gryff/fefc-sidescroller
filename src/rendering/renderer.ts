@@ -8,6 +8,7 @@ import {
   JOYSTICK,
 } from "../config";
 import { entitiesWith } from "../ecs/query";
+import { isGameOver } from "../game-state";
 import type { GameAssets, GameContext, GameState } from "../types";
 import {
   collider,
@@ -17,6 +18,7 @@ import {
   projectile,
   sprite,
 } from "../ecs/stores";
+import { drawOverlay } from "./overlay";
 
 function drawSprite(
   ctx: CanvasRenderingContext2D,
@@ -247,5 +249,10 @@ export function render(
     ctx.textBaseline = "middle";
     ctx.fillText("FIRE", centerX, centerY);
     ctx.restore();
+  }
+
+  // Win / lose overlay, on top of everything
+  if (isGameOver(state.phase)) {
+    drawOverlay(gameCtx, state.phase, state.score);
   }
 }
