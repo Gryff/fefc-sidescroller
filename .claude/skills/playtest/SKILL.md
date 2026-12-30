@@ -1,6 +1,13 @@
-# Playtesting in a browser
+---
+name: playtest
+description: Play the sidescroller in a real browser with Playwright to check that gameplay works. Use when asked to run, play or playtest the game, to check a gameplay, level, input or touch change in the browser, or to measure whether a jump or level layout is fair.
+---
 
-Notes for playing the real game with Playwright. Unit tests (`npm test`) do not cover level design, or most of the event wiring and phase gating.
+# Playtest the game
+
+Play with real key and touch events, on desktop and touch, through a win, a loss and a restart. Look at the screenshots. Unit tests (`npm test`) do not cover level design, or most of the event wiring and phase gating.
+
+Keep scripts and screenshots out of the repo. Report problems you find; log ones that are not being fixed now under "To Fix" in `spec.md`.
 
 ## Setup
 
@@ -76,6 +83,6 @@ To measure how hard a jump is, repeat it from start points 3 px apart (one frame
 ## Keeping it quick
 
 - Run desktop and touch at the same time, as separate processes.
-- Check bot behaviour before blaming the game. Both stalls and one early death in the first session were bot mistakes.
+- Check bot behaviour before blaming the game. In the first session, both stalls and one early death were bot mistakes.
 
 `meta/plans/game-states.md` and `audio.md` have full browser checklists.
