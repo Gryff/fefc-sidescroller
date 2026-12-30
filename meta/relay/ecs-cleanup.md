@@ -21,11 +21,11 @@ Move behaviour that PR 29 put in result flags, `GameState` and the game loop int
 
 | # | Task | Status |
 |---|---|---|
-| 1 | Boss uses the shared sprite animation | done, awaiting lead review |
-| 2 | Phase rules and movement step | done, awaiting lead review |
-| 3 | Typed events, and firing as an input intent | done, awaiting lead review |
-| 4 | `airborne` component | done, awaiting lead review |
-| 5 | Independent review and real-browser playtest | done, awaiting lead review |
+| 1 | Boss uses the shared sprite animation | done |
+| 2 | Phase rules and movement step | done |
+| 3 | Typed events, and firing as an input intent | done |
+| 4 | `airborne` component | done |
+| 5 | Independent review and real-browser playtest | done |
 
 ### Leg 1: boss animation
 Build the boss with `createAnimatedSprite` and a one-row looping animation whose `frameCount` comes from the level data (500 ms per frame, as now). Delete `systems/boss-animation.ts`, `BossAnimState`, `GameState.boss` and `BOSS.animInterval`. Keep `bossTag`: it drives the win condition. Keep tests that the boss animates, that walkers are unaffected by it, and add one for a boss with more than 2 frames.
