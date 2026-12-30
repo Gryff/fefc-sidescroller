@@ -25,7 +25,7 @@ Move behaviour that PR 29 put in result flags, `GameState` and the game loop int
 | 2 | Phase rules and movement step | done, awaiting lead review |
 | 3 | Typed events, and firing as an input intent | done, awaiting lead review |
 | 4 | `airborne` component | done, awaiting lead review |
-| 5 | Independent review and real-browser playtest | todo |
+| 5 | Independent review and real-browser playtest | done, awaiting lead review |
 
 ### Leg 1: boss animation
 Build the boss with `createAnimatedSprite` and a one-row looping animation whose `frameCount` comes from the level data (500 ms per frame, as now). Delete `systems/boss-animation.ts`, `BossAnimState`, `GameState.boss` and `BOSS.animInterval`. Keep `bossTag`: it drives the win condition. Keep tests that the boss animates, that walkers are unaffected by it, and add one for a boss with more than 2 frames.
@@ -54,6 +54,7 @@ Fresh eyes on the whole diff against `origin/main`, then a real browser playtest
 
 ## Open issues
 - A turn and a shot pressed between the same two ticks fire in the old direction, because the shot uses the facing of the last tick. It was so before leg 3, which kept it. Moving `updateFiring` after `updatePlayerInput` would change it.
+- `.claude/skills/playtest/SKILL.md` is wrong about lifting one of two fingers. In the installed Chromium, `touchMove` with only the finger that stays sends no `touchend`, so a second tap on FIRE does nothing. `touchEnd` with only the lifted finger works; `touchEnd` with an empty list lifts them all.
 
 ## Leg log
 
@@ -86,3 +87,11 @@ Fresh eyes on the whole diff against `origin/main`, then a real browser playtest
 - **Tests:** the `airMs` assertions moved to `airborne`. New: a reset in mid-air clears it.
 - **Verified:** typecheck, lint (no warnings), tests (239) and build pass. Four temporary mutations each failed at least two tests: store not registered, component not deleted, no 100 ms minimum, time not added up. No intended behaviour change. Not checked in a browser.
 - **Next runner:** in the browser, check one landing sound per jump on the floor and on a platform, and none after a restart that follows dying in mid-air.
+
+### Leg 5: review and playtest
+- **Changed:** nothing in `src`, as the review and the playtest found no bug to fix. Added the playtest skill error to Open issues.
+- **Review:** read the source diff against `origin/main` and searched the code and docs for names of removed APIs: no stale references. The behaviour changes found are the ones legs 2 and 3 list.
+- **Playtest:** seven scenarios on desktop (1280x720) and emulated touch (844x390), run on this branch and on a copy of `origin/main` for comparison. They cover win, loss, restart, restart in mid-air, jumps on floor and platform, firing, boss animation, and winning while running. Sounds, outcomes and stop positions match `origin/main`, apart from small input-timing differences. No console errors.
+- **Seen in the browser:** as leg 2 says, `velocity.x` is still 3 on the frame where the overlay appears, and 0 on the next. The player does not move in that frame.
+- **Tests:** seven temporary mutations, made in a copy, each failed at least one test. Typecheck, lint (no warnings), tests (239) and build pass.
+- **Not checked:** how it sounds, real phones, Safari, frame rates other than 60 fps, the production build in a browser, and two presses between the same two ticks in the browser (unit logic only).
