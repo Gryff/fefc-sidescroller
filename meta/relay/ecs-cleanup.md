@@ -54,7 +54,7 @@ Fresh eyes on the whole diff against `origin/main`, then a real browser playtest
 
 ## Open issues
 - A turn and a shot pressed between the same two ticks fire in the old direction, because the shot uses the facing of the last tick. It was so before leg 3, which kept it. Moving `updateFiring` after `updatePlayerInput` would change it.
-- `.claude/skills/playtest/SKILL.md` is wrong about lifting one of two fingers. In the installed Chromium, `touchMove` with only the finger that stays sends no `touchend`, so a second tap on FIRE does nothing. `touchEnd` with only the lifted finger works; `touchEnd` with an empty list lifts them all.
+- ~~`.claude/skills/playtest/SKILL.md` was wrong about lifting one of two fingers.~~ Fixed after the relay, and checked in Chromium.
 
 ## Leg log
 
