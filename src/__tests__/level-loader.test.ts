@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   COLLISION_LAYER,
   COLLISION_MASK,
@@ -12,6 +12,7 @@ import {
   collider,
   damage,
   enemyTag,
+  flying,
   health,
   obstacleTag,
   patrolAI,
@@ -23,7 +24,7 @@ import {
   solid,
   velocity,
 } from "../ecs/stores";
-import { loadLevel, spawnLevel, validateLevel } from "../level/level-loader";
+import { loadLevel, spawnLevel } from "../level/level-loader";
 import type { LevelData } from "../level/level-schema";
 
 vi.mock("../components/components", () => ({
@@ -148,6 +149,32 @@ describe("spawnLevel", () => {
     expect(collider[walkerId].mask).toBe(COLLISION_MASK.ENEMY);
   });
 
+  it.each([
+    ["up", true],
+    ["down", true],
+    ["left", undefined],
+    ["right", undefined],
+  ] as const)("sets flying on a walker patrolling %s: %s", async (direction, expected) => {
+    const data = makeFixture({
+      entities: [
+        {
+          type: "enemy",
+          subtype: "walker",
+          x: 1200,
+          y: -150,
+          health: 2,
+          damage: 1,
+          patrol: { range: 60, speed: 1.5, direction },
+        },
+      ],
+    });
+
+    await spawnLevel(data);
+
+    const walkerId = Number(Object.keys(enemyTag)[0]);
+    expect(flying[walkerId]).toBe(expected);
+  });
+
   it("spawns spikes with obstacle tag, damage, and obstacle-layer collider", async () => {
     const data = makeFixture({
       entities: [
@@ -230,51 +257,6 @@ describe("spawnLevel", () => {
     expect(pickup[pickupId]).toEqual({ kind: "health", value: 2 });
   });
 
-  it("throws a descriptive error for unknown pickup subtype", async () => {
-    const data = makeFixture({
-      entities: [
-        {
-          type: "pickup",
-          subtype: "mushroom",
-        } as unknown as LevelData["entities"][number],
-      ],
-    });
-
-    await expect(spawnLevel(data)).rejects.toThrow(
-      "Unknown pickup subtype: 'mushroom'",
-    );
-  });
-
-  it("throws a descriptive error for unknown obstacle subtype", async () => {
-    const data = makeFixture({
-      entities: [
-        {
-          type: "obstacle",
-          subtype: "firepit",
-        } as unknown as LevelData["entities"][number],
-      ],
-    });
-
-    await expect(spawnLevel(data)).rejects.toThrow(
-      "Unknown obstacle subtype: 'firepit'",
-    );
-  });
-
-  it("throws a descriptive error for unknown enemy subtype", async () => {
-    const data = makeFixture({
-      entities: [
-        {
-          type: "enemy",
-          subtype: "flyer",
-        } as unknown as LevelData["entities"][number],
-      ],
-    });
-
-    await expect(spawnLevel(data)).rejects.toThrow(
-      "Unknown enemy subtype: 'flyer'",
-    );
-  });
-
   it("spawns player at resolved world position and sets playerTag", async () => {
     const data = makeFixture({ playerSpawn: { x: 200, y: -10 } });
 
@@ -291,14 +273,6 @@ describe("spawnLevel", () => {
     await spawnLevel(data);
 
     expect(WORLD.width).toBe(7500);
-  });
-
-  it("throws a descriptive error for unknown entity type", async () => {
-    const data = makeFixture({
-      entities: [{ type: "turret" } as unknown as LevelData["entities"][number]],
-    });
-
-    await expect(spawnLevel(data)).rejects.toThrow("Unknown entity type: 'turret'");
   });
 
   it("gives platforms the PLATFORM collision layer and boss the ENEMY layer", async () => {
@@ -331,58 +305,52 @@ describe("spawnLevel", () => {
   });
 });
 
-describe("validateLevel", () => {
-  it("throws when data is not an object", () => {
-    expect(() => validateLevel(null)).toThrow("Level data must be an object");
-    expect(() => validateLevel("string")).toThrow("Level data must be an object");
-  });
-
-  it("throws when world is missing", () => {
-    expect(() => validateLevel({ playerSpawn: { x: 0, y: 0 } })).toThrow(
-      "Level data missing required field: 'world'",
-    );
-  });
-
-  it("throws when world.width is missing", () => {
-    expect(() => validateLevel({ world: {}, playerSpawn: { x: 0, y: 0 } })).toThrow(
-      "Level data missing required field: 'world.width'",
-    );
-  });
-
-  it("throws when playerSpawn is missing", () => {
-    expect(() => validateLevel({ world: { width: 3200 } })).toThrow(
-      "Level data missing required field: 'playerSpawn'",
-    );
-  });
-
-  it("does not throw for valid data", () => {
-    expect(() =>
-      validateLevel({
-        name: "Test",
-        world: { width: 3200 },
-        playerSpawn: { x: 0, y: 0 },
-        entities: [],
-      }),
-    ).not.toThrow();
-  });
-});
-
 describe("loadLevel", () => {
-  it("fetches, parses, and validates the level file", async () => {
-    const mockData: LevelData = {
-      name: "Fetched Level",
-      world: { width: 4000 },
-      playerSpawn: { x: 50, y: 0 },
-      entities: [],
-    };
+  const level: LevelData = {
+    name: "Fetched Level",
+    world: { width: 4000 },
+    playerSpawn: { x: 50, y: 0 },
+    entities: [],
+  };
 
-    const mockFetch = vi.fn().mockResolvedValue({
-      json: vi.fn().mockResolvedValue(mockData),
-    });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function stubFetch(response: Response) {
+    const mockFetch = vi.fn().mockResolvedValue(response);
     vi.stubGlobal("fetch", mockFetch);
+    return mockFetch;
+  }
 
-    const result = await loadLevel("/levels/test.json");
-    expect(result).toEqual(mockData);
+  it("fetches and parses the level file", async () => {
+    const mockFetch = stubFetch(Response.json(level));
+
+    expect(await loadLevel("/levels/test.json")).toEqual(level);
     expect(mockFetch).toHaveBeenCalledWith("/levels/test.json");
+  });
+
+  it("names the file and the bad field", async () => {
+    stubFetch(Response.json({ ...level, world: { width: 0 } }));
+
+    await expect(loadLevel("/levels/test.json")).rejects.toThrow(
+      "Invalid level /levels/test.json: world.width must be a finite number above 0, got 0",
+    );
+  });
+
+  it("names a file that is not JSON", async () => {
+    stubFetch(new Response("<!doctype html>"));
+
+    await expect(loadLevel("/levels/test.json")).rejects.toThrow(
+      "Invalid level /levels/test.json: ",
+    );
+  });
+
+  it("names a file that is missing", async () => {
+    stubFetch(new Response("", { status: 404 }));
+
+    await expect(loadLevel("/levels/test.json")).rejects.toThrow(
+      "Cannot load /levels/test.json: HTTP 404",
+    );
   });
 });

@@ -98,7 +98,8 @@ Differences from the original proposal:
 - Obstacles have no `width` or `height`. The spike size is in `config.ts`.
 - `patrol` also needs a `direction`.
 - Pickups are `coin` or `health` and carry a `value`. There is no `amount` or `duration`.
-- An unknown `type` or `subtype` throws when the level spawns. Other entity fields are not checked.
+- Every field is required and checked when the file loads (`src/level/level-parser.ts`). A bad one stops the load with an error naming it, such as `entities[3].patrol.speed`. Sizes, health, damage, values, patrol range and speed must be above 0.
+- A walker with `direction` `up` or `down` floats: it is not affected by gravity, and patrols `range` above and below its `y`.
 
 ### Key Design Decisions
 

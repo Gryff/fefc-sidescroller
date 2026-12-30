@@ -16,6 +16,7 @@ import {
   createEntity,
   damage,
   enemyTag,
+  flying,
   health,
   input,
   obstacleTag,
@@ -207,6 +208,10 @@ export async function createWalker(config: WalkerConfig): Promise<void> {
     speed: config.speed,
     direction: config.direction,
   };
+  // Without this, gravity would slow a climb, or stop a slow walker climbing.
+  if (config.direction === "up" || config.direction === "down") {
+    flying[id] = true;
+  }
 }
 
 export async function createAssetPackPlayer(spawn: { x: number; y: number }): Promise<void> {

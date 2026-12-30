@@ -33,7 +33,7 @@ A simple sidescroller game rendered on an HTML canvas. The player runs, jumps an
 - ✅ Sound Effects & Music: Looping level music, win and lose jingles, and effects for shooting, hits, jumping, landing and pickups. Mute with M or the on-screen button; the choice is saved. See `audio.md`.
 
 ### In Progress 🚧
-- 🚧 Level Design: JSON-driven level loader spawns platforms, walkers, obstacles, pickups (coins/health), and the boss from `public/levels/level-1.json`. Still pending: more levels, and a background per level (the image is hardcoded in `assets.ts`).
+- 🚧 Level Design: JSON-driven level loader spawns platforms, walkers, obstacles, pickups (coins/health), and the boss from `public/levels/level-1.json`. A malformed file is rejected with an error naming the bad field. Still pending: more levels, and a background per level (the image is hardcoded in `assets.ts`).
 - 🚧 Score & Progression: Coin/health pickups and a live score HUD are in. Still pending: persistence, high scores, and progress across levels.
 - 🚧 Game States: Win, lose and restart are in. Still pending: menus and pause.
 
@@ -55,11 +55,9 @@ A simple sidescroller game rendered on an HTML canvas. The player runs, jumps an
 
 ### Medium Priority (architecture)
 - **Global stores limit testability**: ECS stores are module-level singletons. Systems import them directly, making unit tests dependent on shared mutable state. The short-term `resetStores()` utility in `ecs/stores.ts` is in place, used by tests in `beforeEach` and by `restartGame`. The long-term fix — still pending — is a `World` class that owns all stores and the entity counter, with systems accepting a `World` argument. Tests would construct a fresh `World` per test and `entitiesWith` would become `world.query(...)`.
-- **`validateLevel` validates rather than parses**: it checks a handful of fields then casts via `asserts data is LevelData`, but the runtime checks don't match the type — `playerSpawn.x/y` are unchecked, `entities` is not verified to be an array, individual entity fields are unverified, and unknown `type` values pass through silently to blow up later in `spawnLevel`. A proper parser would construct `LevelData` field-by-field and reject anything malformed at the boundary.
 
 ### Low Priority (flexibility)
 - **`PatrolAI.direction` is cardinal-only**: the `Direction` union (`"left" | "right" | "up" | "down"`) is readable but locks patrol to 4 directions. If diagonal or arbitrary-angle patrol is ever needed, switch to a unit vector `{ x: number, y: number }` — loses some readability at the JSON boundary but generalises cleanly.
-- **Vertical walkers still get gravity**: the level format accepts `"up"` and `"down"` patrols, but `createWalker` does not add the `flying` tag that turns gravity off. No level uses them yet.
 
 ### Low Priority (animation)
 - **Sprite animation doesn't catch up after lag spikes**: `updateSpriteAnimation` subtracts one `frameDuration` per tick, so a large delta only advances one frame. The animation temporarily slows down instead of skipping ahead. Cosmetic-only impact.

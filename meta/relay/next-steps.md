@@ -26,7 +26,7 @@ Make the game fair, playable on a phone, and more than one level long. Working o
 | 1 | Make the first spike fair | done |
 | 2 | Crisp sprites | done |
 | 3 | Resize and rotation | done |
-| 4 | Level parser | todo |
+| 4 | Level parser | done |
 | 5 | `World` class | todo |
 | 6 | Start menu, pause, controls shown | todo |
 | 7 | Level progression and level 2 | todo |
@@ -74,6 +74,8 @@ Fresh eyes on the whole diff against `origin/main`, then a full browser playtest
 - If the window is resized while a restart is loading, the canvas is blank until the level is ready, as nothing is drawn in that phase. Only visible if images load slowly; seen with a 150 ms delay per image. Leg 5 could fix it by drawing the old `World` until the new one is ready (leg 3).
 - The canvas has a 20 px top margin and a 3 px border, so its lowest 23 px are always cut off by the window. Nothing important is there, but short phones could use the space (leg 3, not new).
 - The background strip has visible seams where its three pictures meet (seen in leg 2, not new).
+- A level file that fails to load leaves an empty page with the error only in the browser console (leg 4; the retry is in leg 7).
+- A patrolling walker pushed against a platform never turns round, and a vertical one whose range passes y 0 sinks into the ground. Neither is rejected when a level loads (leg 4, found by reading the code).
 
 ## Leg log
 
@@ -110,3 +112,13 @@ Fresh eyes on the whole diff against `origin/main`, then a full browser playtest
 - **Verified in the browser:** started at 568x320 and 390x844 (touch, 3x) and 1280x720, and rotated on the ground, near the top of a jump, on a platform, while running, after a loss and during a slowed restart. The player's height followed the normal jump and landing each time, with no fall through a platform. RESTART worked after a rotation, and a tap below it did nothing. A joystick held through a rotation kept working, and FIRE worked at its new place. Bots won with full health at the end on desktop, at 568x320, and while rotating 11 times during play. No page errors. Looked at the screenshots. Typecheck, lint (no warnings), tests and build pass.
 - **Not verified:** real phones, other browsers, high-density speed on a real phone (headless Chromium kept 60 fps at 568x320, 3x), moving between monitors of different density, vertical patrols in a browser (no level uses them), and sprites on a short window at 1x density up close.
 - **Next runner (leg 4):** no y position needs resolving any more. `spawnLevel` passes `entity.y` straight on; only `createSpike` and `createPickup` turn "resting on the floor" into a sprite centre. `view.test.ts` shows how to load every level file with `import.meta.glob`, without Node types. **Leg 6:** lay screens out from `view.width` and `view.height` (CSS pixels), never `canvas.width`. **Leg 7:** a platform top above y -97 may fail the view test; raise `VIEW.minWorldHeight` if so.
+
+### Leg 4: level parser
+- **Changed:** new `level/level-parser.ts` with `parseLevel`, which builds `LevelData` field by field; `validateLevel` is gone. `loadLevel` puts the file name in front of the error and also reports a missing file or one that is not JSON. Example: `Invalid level /levels/level-1.json: entities[15].patrol.speed must be a finite number above 0, got "fast"`. `createWalker` adds `flying` for `up` and `down`. Updated `spec.md` (removed two "To Fix" items) and `level-design-research.md`.
+- **Decisions:** every field is required. World width, sizes, health, damage, pickup values, patrol range and speed must be above 0: a negative speed walks away for ever, and negative damage heals. `frameCount` must be whole. Unknown extra fields are dropped without an error. Positions only have to be finite: outside the level or inside a platform is not caught, nor is a level without a boss.
+- **`spawnLevel`** no longer checks for unknown types, as the parser does; those tests moved to `level-parser.test.ts`. An entity type it does not handle is now a compile error.
+- **Without the tag**, a vertical walker climbed slower than it came down, and one slower than 0.5 could not climb at all, as the AI resets its speed every tick.
+- **Tests:** 369. Every file in `public/levels` is parsed; each field is tried missing and with a wrong type. Five deliberate breaks (four in the parser, one removing the tag) each made a test fail.
+- **Verified in the browser** (desktop, 1280x720): a bot won level 1 with full health, and Enter restarted it. A wrong field, a 404 and a non-JSON file each gave the readable error. A walker at speed 0.4 and range 20 patrolled between 20 above and 20 below its start; without the tag it sank. No page errors in the valid levels. Typecheck, lint (no warnings), tests and build pass.
+- **Not verified:** touch, as no input or drawing code changed.
+- **Next runner:** `loadLevel` returns plain data and `spawnLevel` never changes it, so one `LevelData` can be spawned again. **Leg 8:** add a new pickup kind in `level-schema.ts` and in the parser's `oneOf` list; the compiler does not notice if only the parser is missing it, but parsing the level file does.

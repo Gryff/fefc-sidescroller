@@ -8,6 +8,7 @@ import {
   velocity,
 } from "../ecs/stores";
 import { updateEnemyAI } from "../systems/enemy-ai";
+import { resolveWorldGround, updatePhysics } from "../systems/physics";
 
 vi.mock("../components/components", () => ({
   createAnimatedSprite: vi.fn().mockResolvedValue({
@@ -148,4 +149,31 @@ describe("updateEnemyAI", () => {
     expect(velocity[id].x).toBe(0);
     expect(velocity[id].y).toBe(3);
   });
+
+  it.each(["up", "down"] as const)(
+    "keeps a walker patrolling %s within its range, without falling",
+    async (direction) => {
+      await createWalker({
+        x: 500,
+        y: -150,
+        health: 2,
+        damage: 1,
+        range: 10,
+        speed: 0.25, // slower than gravity pulls in one tick
+        direction,
+      });
+      const [id] = Object.keys(patrolAI).map(Number);
+
+      const ys: number[] = [];
+      for (let tick = 0; tick < 400; tick++) {
+        updateEnemyAI();
+        updatePhysics(1);
+        resolveWorldGround();
+        ys.push(position[id].y);
+      }
+
+      expect(Math.min(...ys)).toBe(-160);
+      expect(Math.max(...ys)).toBe(-140);
+    },
+  );
 });
