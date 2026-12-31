@@ -1,8 +1,10 @@
+import { bestForNewRun } from "./best-score";
 import { LEVELS } from "./config";
 import type { World } from "./ecs/world";
 import { isGameOver } from "./game-phase";
 import { setAnimation } from "./systems/sprite-animation";
 import type {
+  BestScore,
   FireButtonState,
   GameOutcome,
   GamePhase,
@@ -33,6 +35,7 @@ export function createGameState(
   world: World,
   phase: GamePhase = "playing",
   { level, score }: LevelEntry = { level: 0, score: 0 },
+  best: BestScore = bestForNewRun(0),
 ): GameState {
   return {
     world,
@@ -50,6 +53,7 @@ export function createGameState(
     level,
     score,
     entryScore: score,
+    best,
   };
 }
 
@@ -114,9 +118,10 @@ export async function enterNextLevel(
   state.loadFailed = false;
   try {
     const world = await buildLevel(entry.level);
+    const best = entry.level === 0 ? bestForNewRun(state.best.score) : state.best;
     // Replaces the World and the nested objects, so nothing may hold on to the
     // old ones.
-    Object.assign(state, createGameState(world, "playing", entry));
+    Object.assign(state, createGameState(world, "playing", entry, best));
   } catch (error) {
     console.error("Could not load the level", error);
     state.phase = outcome;

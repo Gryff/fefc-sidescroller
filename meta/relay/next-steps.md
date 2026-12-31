@@ -31,7 +31,7 @@ Make the game fair, playable on a phone, and more than one level long. Working o
 | 6 | Start menu, pause, controls shown | done |
 | 7 | Level progression and level 2 | done |
 | 8 | Speed and damage power-ups | done |
-| 9 | Saved high score | todo |
+| 9 | Saved high score | done |
 | 10 | Independent review and full playtest | todo |
 
 ### Leg 1: first spike
@@ -198,3 +198,16 @@ Fresh eyes on the whole diff against `origin/main`, then a full browser playtest
 - **Verified in the browser:** with the final layout bots won both levels with the power-ups at 1280x720 (keys) and touch at 844x390, 568x320 and 320x568, and without them at 1280x720 and 568x320, with at most two hits per level. With both, the bots finish level 1 about 3 to 4 s sooner. The timers stand still while paused and are gone in the next level; taking a pickup plays the new sound. Looked at every pickup, effect, the pause and the end screen at 1280x720, 320x568 and 568x320. No page errors.
 - **Not verified:** how the new sound sounds, real phones, other browsers, whether the boost feels good to a person, and boosted browser counts for the spikes at 695 and 1405 (script only).
 - **Next runner (leg 9):** the space under the score, from y 46 to 70 and x 16 to 160, is taken during play. **Leg 10:** the health badge and the power-ups are drawn by kind, not from a sprite, so only coins are in the `sprite` store.
+
+### Leg 9: high score
+- **Changed for players:** the start screen shows "Best: 100" top left, in place of "Score: 0". The end screens say "Score: 50. Best: 100", or "New best score: 120!" when it is beaten.
+- **Design:** `best-score.ts` reads and writes `localStorage` key `fefc-best-score`. `state.best` holds `{ score, toBeat, beaten }`: `toBeat` is the best score when the run began. The game loop calls `recordScore` once, after `endGame`; `enterNextLevel` keeps `best`, and begins a new run whenever level 1 is next.
+- **Decisions:**
+  - Every level end counts, also a loss. Coins are finite and a loss goes back to the entry score, so repeating a level cannot push the score up. Leaving in mid-level saves nothing.
+  - A record needs a best score from before this run, and must be strictly higher than the best so far. So a first run, a score of 0 and an equal score claim nothing. A second record in one run is announced only if it is higher still. After a loss at 90, winning the retry with 80 is no record.
+  - Only one to six digits without a leading zero are accepted from storage; the rest counts as none. With storage blocked, the best score lasts until the page closes. A higher score saved meanwhile by another tab is kept.
+  - No screen got an extra line: the start screen's fourth line would push its button off very short phone windows. The best score there is drawn on top of the dimming.
+- **Tests:** 617 (585 before). No assertion changed. Thirteen deliberate breaks each made a test fail.
+- **Verified in the browser:** bots won both levels in one first run at 1280x720 (keys) and 568x320 (touch): 30, then 110, no record claimed, and 110 was there after a reload. With scores set by script and a real boss kill or spike death, at 1280x720, and 320x568 and 568x320 with and without touch: first visit, 0, record, equal score, failed load with and without a record, loss back to the entry score, reload. Looked at all but the 0 screen, up to 123456: everything fits. Seven kinds of junk, storage that throws on every access, and storage that only refuses writes: the game plays, with no page errors.
+- **Not verified:** real phones, other browsers, private browsing, two real tabs (unit test only), and the production build beyond building it.
+- **Next runner (leg 10):** the bots end with 110 of 130 points, so set `localStorage` or `__game.score` to see a record. A coin with a fractional `value` would give a best score that is not read back; all are 10 today. Clear `fefc-best-score` for a first visit; a new Playwright context has none.

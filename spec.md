@@ -35,10 +35,10 @@ A simple sidescroller game rendered on an HTML canvas. The player runs, jumps an
 - ✅ Levels: `LEVELS` in `config.ts` lists them in order. A win leads to the next level with the score kept, and after the last one to level 1 with a score of 0. A loss repeats the level with the score it was entered with. Health is full at every level start. The old level stays on screen until the new one is ready, so a load that fails says so and can be tried again. If the game cannot load at all, the page shows a TRY AGAIN button.
 - ✅ Level 1 is flat ground with single platforms and spikes. Level 2 crosses long spike beds on platforms, with floating walkers in the gaps, then walled pits, and ends with a boss on a pedestal behind a floating guard.
 - ✅ Sound Effects & Music: Looping level music, win and lose jingles, and effects for shooting, hits, jumping, landing and pickups. Mute with M or the on-screen button; the choice is saved. See `audio.md`.
+- ✅ Best Score: The highest score at the end of any level, won or lost, is saved in `localStorage` (`best-score.ts`). The start screen shows it top left, and the end screens next to the score, or as "New best score" when it is beaten. Only a best score from before the current run, which starts with level 1, can be beaten, so a first run claims no record. Junk in storage counts as no best score, and with storage blocked it lasts until the page closes.
 
 ### In Progress 🚧
 - 🚧 Level Design: JSON-driven level loader spawns platforms, walkers, obstacles, pickups, and the boss from the files in `public/levels`. A malformed file is rejected with an error naming the bad field. Still pending: a background per level (the image is hardcoded in `assets.ts`).
-- 🚧 Score & Progression: Coin/health pickups, a live score HUD and progress across levels are in. Still pending: persistence and high scores.
 
 ### Not Done 🙅‍♂️
 - 🙅‍♂️ Performance Optimization: Optimize rendering and asset management for smooth gameplay.

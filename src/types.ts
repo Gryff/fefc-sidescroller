@@ -36,6 +36,12 @@ export interface GameContext {
 export type GameOutcome = "won" | "lost";
 export type GamePhase = "start" | "playing" | "paused" | GameOutcome | "loading";
 
+export interface BestScore {
+  score: number; // 0 if there is none yet
+  toBeat: number; // the best score when this run began
+  beaten: boolean; // by the level that just ended
+}
+
 export interface GameState {
   world: World;
   player: PlayerState;
@@ -49,6 +55,7 @@ export interface GameState {
   level: number; // index in LEVELS
   score: number;
   entryScore: number; // when the level began. A loss goes back to it.
+  best: BestScore;
 }
 
 export interface GameAssets {

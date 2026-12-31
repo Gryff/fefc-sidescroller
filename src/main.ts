@@ -1,5 +1,6 @@
 import { loadAssets } from "./assets";
 import { createAudio } from "./audio";
+import { bestForNewRun } from "./best-score";
 import { LEVELS } from "./config";
 import type { World } from "./ecs/world";
 import { startGameLoop } from "./game-loop";
@@ -31,7 +32,7 @@ async function boot(): Promise<void> {
 
   const isTouchDevice = detectTouchDevice();
 
-  const state = createGameState(world, "start");
+  const state = createGameState(world, "start", undefined, bestForNewRun());
   // For playtest scripts. Vite leaves this out of production builds.
   if (import.meta.env.DEV) Object.assign(window, { __game: state });
 

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { INVULNERABILITY, JOYSTICK, OVERLAY, POWER_UP_HUD, VIEW } from "../config";
+import { bestForNewRun } from "../best-score";
 import { World } from "../ecs/world";
 import { createGameState } from "../game-state";
 import { createCanvas } from "../rendering/canvas";
@@ -262,6 +263,23 @@ describe("render", () => {
     const [text, x, , maxWidth] = fillText.mock.calls[0] as [string, ...number[]];
     expect(text).toContain("123456");
     expect(x + maxWidth).toBeLessThan(pauseButtonRect(320).x);
+  });
+
+  it.each([
+    ["start", 130, "Best: 130"],
+    ["start", 0, "Score: 0"],
+    ["playing", 130, "Score: 0"],
+  ] as const)("while %s with a best score of %i, shows %s", (phase, best, expected) => {
+    const { ctx, view } = createCanvas();
+    const texts: string[] = [];
+    Object.assign(ctx, { fillText: (text: string) => texts.push(text) });
+    const state = createGameState(world, phase, undefined, bestForNewRun(best));
+
+    render({ ctx, view } as GameContext, state, assets);
+
+    expect(texts.filter((text) => /Best|Score/.test(text))).toEqual([expected]);
+    // The screen would dim it.
+    if (best && phase === "start") expect(texts.at(-1)).toBe(expected);
   });
 
   it("draws every kind of pickup differently", () => {

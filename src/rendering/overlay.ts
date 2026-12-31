@@ -38,7 +38,7 @@ export function currentScreen(
   state: GameState,
   isTouchDevice: boolean,
 ): Screen | null {
-  const { phase, outcome, score } = state;
+  const { phase, outcome } = state;
   const { titleColor, lostColor } = OVERLAY;
   const controls = isTouchDevice ? TOUCH_CONTROLS : KEY_CONTROLS;
   if (phase === "start") {
@@ -72,7 +72,7 @@ export function currentScreen(
       title,
       titleColor: outcome === "won" ? titleColor : lostColor,
       lines: [
-        `Score: ${score}`,
+        scoreLine(state),
         ...(state.loadFailed ? ["The level did not load. Try again."] : []),
       ],
       hint: phase === "loading" ? "Loading..." : hint,
@@ -80,6 +80,14 @@ export function currentScreen(
     };
   }
   return null;
+}
+
+// One line, as a short window has no room for another.
+function scoreLine({ score, best }: GameState): string {
+  if (best.beaten) return `New best score: ${score}!`;
+  return best.score > 0
+    ? `Score: ${score}. Best: ${best.score}`
+    : `Score: ${score}`;
 }
 
 function endScreen(state: GameState, outcome: GameOutcome) {

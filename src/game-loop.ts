@@ -1,4 +1,5 @@
 import type { GameAssets, GameContext, GameState } from "./types";
+import { recordScore } from "./best-score";
 import { soundFor } from "./game-events";
 import type { GameEvent } from "./game-events";
 import { isRunning, resolveOutcome } from "./game-phase";
@@ -83,6 +84,7 @@ function update(
   const outcome = resolveOutcome(events);
   if (outcome) {
     endGame(state, outcome);
+    recordScore(state);
     audio.playMusic(outcome);
   }
 }

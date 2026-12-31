@@ -74,6 +74,18 @@ describe("currentScreen", () => {
     });
   });
 
+  it.each([
+    [{ score: 90, toBeat: 90, beaten: false }, "Score: 30. Best: 90"],
+    [{ score: 30, toBeat: 20, beaten: true }, "New best score: 30!"],
+    [{ score: 0, toBeat: 0, beaten: false }, "Score: 30"],
+  ])("shows the best score in one line: %o", (best, line) => {
+    for (const name of ["cleared", "won", "lost"] as const) {
+      const state = stateIn(name);
+      Object.assign(state, { score: 30, best });
+      expect(currentScreen(state, true)?.lines).toEqual([line]);
+    }
+  });
+
   it("says when the next level did not load", () => {
     expect(screenOf("cleared").lines).toHaveLength(1);
     expect(screenOf("failed").lines).toEqual([

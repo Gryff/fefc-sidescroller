@@ -54,6 +54,8 @@ const state = () => page.evaluate(() => {
 
 To go straight to level 2, set `__game.phase` and `__game.outcome` to `"won"` in level 1, then press Enter.
 
+The best score is in `__game.best` and in `localStorage` as `fefc-best-score`. A new browser context starts without one, and a first run never claims a record.
+
 World y is 0 for an entity on the ground and negative above it, at any window size.
 
 To test a slow or failed next level, hold or abort `**/levels/level-2.json` with `page.route` (each file is fetched once). For a restart, wrap `HTMLImageElement.prototype.decode` in `addInitScript` and make it wait or throw.

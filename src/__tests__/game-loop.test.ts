@@ -286,6 +286,21 @@ describe("game loop event order", () => {
   });
 });
 
+describe("best score", () => {
+  it("includes a coin taken in the tick that ends the level", () => {
+    pickup[spawn("PICKUP", PLAYER_X)] = { kind: "coin", value: 10 };
+    bossTag[spawnShotEnemy(1)] = true;
+    tick();
+    expect(state).toMatchObject({ phase: "won", score: 10, best: { score: 10 } });
+  });
+
+  it("does not change before the end", () => {
+    pickup[spawn("PICKUP", PLAYER_X)] = { kind: "coin", value: 10 };
+    tick(10);
+    expect(state).toMatchObject({ phase: "playing", score: 10, best: { score: 0 } });
+  });
+});
+
 describe("power-ups", () => {
   const active = () => state.world.stores.powerUps[playerId];
 

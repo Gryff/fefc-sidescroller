@@ -81,6 +81,21 @@ function drawSprite(
   ctx.restore();
 }
 
+// Screen-space, top-left. Squeezed if it would reach the pause button.
+function drawScore(ctx: CanvasRenderingContext2D, text: string, pauseX: number): void {
+  ctx.save();
+  ctx.font = "bold 24px sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = "#000000";
+  ctx.fillStyle = "#ffd84d";
+  const maxWidth = pauseX - 16 - 8;
+  ctx.strokeText(text, 16, 16, maxWidth);
+  ctx.fillText(text, 16, 16, maxWidth);
+  ctx.restore();
+}
+
 export function render(
   gameCtx: GameContext,
   state: GameState,
@@ -268,21 +283,11 @@ export function render(
 
   ctx.restore();
 
-  // Score HUD — screen-space, top-left
-  ctx.save();
-  ctx.font = "bold 24px sans-serif";
-  ctx.textAlign = "left";
-  ctx.textBaseline = "top";
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = "#000000";
-  ctx.fillStyle = "#ffd84d";
-  const scoreText = `Score: ${state.score}`;
-  // Squeezed if it would reach the pause button.
+  // Score, or the best score on the start screen. There it is drawn on top of
+  // the screen, as its lines leave no room in a short window.
   const pause = pauseButtonRect(view.width);
-  const maxWidth = pause.x - 16 - 8;
-  ctx.strokeText(scoreText, 16, 16, maxWidth);
-  ctx.fillText(scoreText, 16, 16, maxWidth);
-  ctx.restore();
+  const showBest = state.phase === "start" && state.best.score > 0;
+  if (!showBest) drawScore(ctx, `Score: ${state.score}`, pause.x);
 
   // Not on the end screens, whose title may reach this high.
   if (!state.outcome) {
@@ -308,4 +313,5 @@ export function render(
   // Start, pause, win or lose screen, on top of everything
   const screen = currentScreen(state, isTouchDevice);
   if (screen) drawOverlay(gameCtx, screen);
+  if (showBest) drawScore(ctx, `Best: ${state.best.score}`, pause.x);
 }
