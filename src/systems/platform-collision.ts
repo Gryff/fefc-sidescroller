@@ -3,7 +3,7 @@ import type { World } from "../ecs/world";
 
 // Resolves overlaps between dynamic entities (position+velocity+collider whose
 // mask includes PLATFORM) and solid entities. Pushes dynamic entities out along
-// the shallowest overlap axis, zeroing velocity on that axis. Landing on top of
+// the shallowest overlap axis, down to their feet (`feetBelow`), zeroing velocity on that axis. Landing on top of
 // a solid sets `grounded[id] = true`; an entity that walks off has its grounded
 // flag cleared at the top of the system so it naturally falls again.
 export function updatePlatformCollision(world: World): void {
@@ -34,7 +34,7 @@ function resolveOverlap(world: World, id: number, sId: number): void {
   const left = p.x + c.offsetX - c.width / 2;
   const right = p.x + c.offsetX + c.width / 2;
   const top = p.y + c.offsetY - c.height / 2;
-  const bottom = p.y + c.offsetY + c.height / 2;
+  const bottom = p.y + c.offsetY + c.height / 2 + (c.feetBelow ?? 0);
 
   const sLeft = sp.x + sc.offsetX - sc.width / 2;
   const sRight = sp.x + sc.offsetX + sc.width / 2;

@@ -25,10 +25,10 @@ A simple sidescroller game rendered on an HTML canvas. The player runs, jumps an
 - ✅ Framerate-independent game loop: Delta time is normalised to 60fps (dt=1.0 at 60fps). All movement, physics, and projectile systems scale by dt so behaviour is consistent at any refresh rate. Delta is capped at 100ms to prevent large position jumps after tab backgrounding.
 - ✅ Touch/Mobile Controls: On-screen joystick and fire button. Touch areas match the drawn controls, the level is drawn over them so they never hide the player, the joystick steers from the first touch without a slide, only new touches fire, and releasing the joystick stops the player.
 - ✅ Player Animation: Idle, walk, jump, fall, attack and death animations from sprite sheets.
-- ✅ Collision Detection: Collisions with platforms, obstacles, and other entities.
+- ✅ Collision Detection: Collisions with platforms, obstacles, and other entities. Platforms stop the drawn feet (`feetBelow` in the collider), so characters stand exactly on top; damage and pickups go by the smaller box.
 - ✅ Health & Damage: Walkers, the boss and spikes hurt the player on contact, followed by 1 second of invulnerability (i-frames) with a blinking sprite. Projectiles hurt walkers and the boss. Health bars float above the player, walkers and the boss.
 - ✅ Obstacles: Floor spikes. They damage the player only, and projectiles and walkers pass through them.
-- ✅ Pickups: Coins add to the score, health pickups restore health up to the maximum. Coins are donuts; the others are round badges with a symbol, drawn as shapes (`rendering/power-ups.ts`).
+- ✅ Pickups: Coins add to the score, health pickups restore health up to the maximum. All are drawn as shapes (`rendering/power-ups.ts`): coins are gold, the others are round badges with a symbol. Only shots are donuts.
 - ✅ Power-ups: Speed (blue, arrowheads) makes the player run 1.4 times as fast; damage (orange, burst) makes shots take 2 health and glow. Each lasts the seconds given in the level file, and taking another starts the time again. Active ones show under the score with a bar for the time left, which flashes near the end. Speed never ends in mid-air, so a jump always goes as far as it was going to. The time stands still while paused, and nothing carries over to a restart or the next level.
 - ✅ Start Screen & Pause: The game opens on a screen with its title and controls (keys, plus touch hints on touch devices). Start with Enter, Space or the START button. Pause with P, Escape or the on-screen button; leaving the tab or window also pauses. Resume with P, Escape, Enter or the RESUME button. While paused, the level and its timers stand still and the sound is suspended. Whatever was held must be pressed again. On-screen buttons work by touch and mouse (`input/screen-buttons.ts`). Screens are listed in `rendering/overlay.ts`, and what they do is in `screen-actions.ts`.
 - ✅ Win, Lose & Restart: Killing the boss wins, running out of health loses. An overlay shows the outcome and score. Leave it with Enter or its button.
@@ -56,9 +56,8 @@ A simple sidescroller game rendered on an HTML canvas. The player runs, jumps an
 
 ## To Fix
 
-### Medium Priority (visuals)
-- **Characters look sunk into platforms**: someone standing on a platform is drawn with their feet about 32 px below its top. Sprites are drawn with the feet 64 px below the entity's position, which matches the visible floor, but the player's and walkers' colliders end 32 px and 20 px below it, and platforms stop the collider.
-- **Coins and shots look the same**: both use `donut.png`, so shots fired near coins are hard to tell from them. Only shots with the damage power-up stand out.
+### Low Priority (visuals)
+- **Walkers on the ground hover**: their feet are drawn 16 px above the visible floor that the player and spikes stand on, as the ground stops every entity at y = 0 and a walker's sprite is smaller. On platforms they stand exactly on top.
 
 ### Low Priority (flexibility)
 - **`PatrolAI.direction` is cardinal-only**: the `Direction` union (`"left" | "right" | "up" | "down"`) is readable but locks patrol to 4 directions. If diagonal or arbitrary-angle patrol is ever needed, switch to a unit vector `{ x: number, y: number }` — loses some readability at the JSON boundary but generalises cleanly.

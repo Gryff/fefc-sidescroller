@@ -296,12 +296,14 @@ describe("render", () => {
       pickup[id] = { kind, value: 1 };
       pickupTag[id] = true;
       position[id] = { x: 300, y: 0 };
-      if (kind === "coin") {
-        sprite[id] = { ...sprite[player], image: { complete: true } as HTMLImageElement };
-      }
       render({ ctx, view } as GameContext, createGameState(world), assets);
       world.destroyEntity(id);
-      return JSON.stringify([shapes, drawn.length]);
+      // Only shots are donuts, so a pickup is drawn without any image.
+      expect(drawn.map(({ image }) => image)).toEqual([
+        assets.backgroundImage,
+        sprite[player].image,
+      ]);
+      return JSON.stringify(shapes);
     });
     expect(new Set(looks).size).toBe(4);
   });

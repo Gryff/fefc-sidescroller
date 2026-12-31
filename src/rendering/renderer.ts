@@ -226,12 +226,8 @@ export function render(
   // Pickups
   for (const id of world.query("pickup", "position")) {
     const { kind } = pickup[id];
-    if (kind === "coin") {
-      drawSprite(ctx, world, id);
-    } else {
-      const { x, y } = position[id];
-      drawPickupIcon(ctx, kind, x, y, PICKUP_VISUAL.collider.width);
-    }
+    const { x, y } = position[id];
+    drawPickupIcon(ctx, kind, x, y, PICKUP_VISUAL.collider.width);
   }
 
   // Projectiles

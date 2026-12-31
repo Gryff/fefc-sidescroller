@@ -3,11 +3,11 @@ import { PICKUP_COLORS, POWER_UPS, POWER_UP_HUD } from "../config";
 import { POWER_UP_KINDS } from "../systems/power-ups";
 import type { ButtonRect } from "./overlay";
 
-type IconKind = Exclude<PickupKind, "coin">;
-
 // Points of each white symbol, on a grid from -10 to 10. Each kind differs in
 // shape as well as colour.
-const SYMBOLS: Record<IconKind, [number, number][][]> = {
+const SYMBOLS: Record<PickupKind, [number, number][][]> = {
+  // An upright bar, like the slot of a coin
+  coin: [[[-1.8, -4.5], [1.8, -4.5], [1.8, 4.5], [-1.8, 4.5]]],
   // A plus
   health: [
     [[-2, -6], [2, -6], [2, -2], [6, -2], [6, 2], [2, 2], [2, 6], [-2, 6], [-2, 2], [-6, 2], [-6, -2], [-2, -2]],
@@ -28,9 +28,10 @@ const SYMBOLS: Record<IconKind, [number, number][][]> = {
 };
 
 // A round badge with a symbol, for a pickup in the level or an active power-up.
+// A coin is gold to the edge, with no white.
 export function drawPickupIcon(
   ctx: CanvasRenderingContext2D,
-  kind: IconKind,
+  kind: PickupKind,
   x: number,
   y: number,
   size: number,
@@ -44,12 +45,13 @@ export function drawPickupIcon(
     ctx.fillStyle = color;
     ctx.fill();
   };
-  // Dark and white rings stand out from any background.
+  // Dark and light rings stand out from any background.
+  const isCoin = kind === "coin";
   disc(10, "#1a1a1a");
-  disc(9.2, "#ffffff");
-  disc(8.2, PICKUP_COLORS[kind]);
+  disc(9.2, isCoin ? "#ffe97a" : "#ffffff");
+  disc(isCoin ? 7 : 8.2, PICKUP_COLORS[kind]);
 
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = isCoin ? "#8a5a00" : "#ffffff";
   for (const [start, ...rest] of SYMBOLS[kind]) {
     ctx.beginPath();
     ctx.moveTo(...start);

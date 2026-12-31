@@ -122,6 +122,9 @@ export type Collider = Record<
     height: number;
     offsetX: number;
     offsetY: number;
+    // How far the drawn feet reach below the box. Platforms stop the feet;
+    // everything else goes by the box.
+    feetBelow?: number;
     layer: number;
     mask: number;
   }
