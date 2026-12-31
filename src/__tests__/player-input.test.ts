@@ -1,14 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { PLAYER } from "../config";
-import {
-  createEntity,
-  input,
-  playerTag,
-  resetStores,
-  velocity,
-} from "../ecs/stores";
+import { World } from "../ecs/world";
 import { updatePlayerInput } from "../systems/player-input";
 import type { PlayerState } from "../types";
+
+let world = new World(3200);
+let { input, playerTag, velocity } = world.stores;
 
 function makePlayerState(): PlayerState {
   return {
@@ -20,7 +17,7 @@ function makePlayerState(): PlayerState {
 }
 
 function spawnPlayer(): number {
-  const id = createEntity();
+  const id = world.createEntity();
   playerTag[id] = true;
   velocity[id] = { x: 0, y: 0 };
   input[id] = { left: false, right: false, up: false, fire: false };
@@ -29,7 +26,8 @@ function spawnPlayer(): number {
 
 describe("updatePlayerInput", () => {
   beforeEach(() => {
-    resetStores();
+    world = new World(3200);
+    ({ input, playerTag, velocity } = world.stores);
   });
 
   it("writes positive velocity.x when right is held", () => {
@@ -37,7 +35,7 @@ describe("updatePlayerInput", () => {
     input[id].right = true;
     const state = makePlayerState();
 
-    updatePlayerInput(state);
+    updatePlayerInput(world, state);
 
     expect(velocity[id].x).toBe(PLAYER.speed);
     expect(state.facingRight).toBe(true);
@@ -49,7 +47,7 @@ describe("updatePlayerInput", () => {
     input[id].left = true;
     const state = makePlayerState();
 
-    updatePlayerInput(state);
+    updatePlayerInput(world, state);
 
     expect(velocity[id].x).toBe(-PLAYER.speed);
     expect(state.facingRight).toBe(false);
@@ -61,7 +59,7 @@ describe("updatePlayerInput", () => {
     velocity[id].x = 99;
     const state = makePlayerState();
 
-    updatePlayerInput(state);
+    updatePlayerInput(world, state);
 
     expect(velocity[id].x).toBe(0);
     expect(state.isMoving).toBe(false);
@@ -73,13 +71,13 @@ describe("updatePlayerInput", () => {
     input[id].right = true;
     const state = makePlayerState();
 
-    updatePlayerInput(state);
+    updatePlayerInput(world, state);
 
     expect(velocity[id].x).toBe(0);
   });
 
   it("no-ops when no player entity exists", () => {
     const state = makePlayerState();
-    expect(() => updatePlayerInput(state)).not.toThrow();
+    expect(() => updatePlayerInput(world, state)).not.toThrow();
   });
 });

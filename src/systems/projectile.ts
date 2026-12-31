@@ -1,26 +1,19 @@
 import type { Sprite } from "../components/components";
-import { COLLIDER_SIZE, COLLISION_LAYER, COLLISION_MASK, PROJECTILE } from "../config";
-import { entitiesWith } from "../ecs/query";
-import {
-  collider,
-  createEntity,
-  flying,
-  position,
-  projectile,
-  projectilePool,
-  sprite,
-  velocity,
-} from "../ecs/stores";
+import { COLLIDER_SIZE, COLLISION_LAYER, COLLISION_MASK, POWER_UPS, PROJECTILE } from "../config";
+import type { World } from "../ecs/world";
 
 // Returns whether a projectile was spawned.
 export function spawnProjectile(
+  world: World,
   template: Sprite[number],
   facingRight: boolean,
 ): boolean {
-  const [playerEntityId] = entitiesWith("playerTag", "position");
+  const { collider, flying, position, powerUps, projectile, sprite, velocity } =
+    world.stores;
+  const [playerEntityId] = world.query("playerTag", "position");
   if (playerEntityId === undefined || !template.image.complete) return false;
 
-  const projEntityId = projectilePool.pop() ?? createEntity();
+  const projEntityId = world.projectilePool.pop() ?? world.createEntity();
   sprite[projEntityId] = { ...template, currentFrame: 0 };
   position[projEntityId] = {
     x: position[playerEntityId].x,
@@ -31,7 +24,12 @@ export function spawnProjectile(
     y: 0,
   };
   flying[projEntityId] = true;
-  projectile[projEntityId] = { active: true };
+  projectile[projEntityId] = {
+    active: true,
+    damage: powerUps[playerEntityId]?.damage
+      ? PROJECTILE.damage * POWER_UPS.damageMultiplier
+      : PROJECTILE.damage,
+  };
   collider[projEntityId] = {
     ...COLLIDER_SIZE.PROJECTILE,
     layer: COLLISION_LAYER.PROJECTILE,
@@ -40,23 +38,24 @@ export function spawnProjectile(
   return true;
 }
 
+// `viewWidth` is in world units. Projectiles only fly sideways.
 export function updateProjectiles(
+  world: World,
   cameraX: number,
-  canvasWidth: number,
+  viewWidth: number,
 ): void {
+  const { collider, position, projectile, velocity } = world.stores;
   const margin = 200;
   for (const projId in projectile) {
     if (projectile[projId] && projectile[projId].active) {
       if (position[projId] && velocity[projId]) {
         if (
           position[projId].x < cameraX - margin ||
-          position[projId].x > cameraX + canvasWidth + margin ||
-          position[projId].y < -margin ||
-          position[projId].y > 1000
+          position[projId].x > cameraX + viewWidth + margin
         ) {
           delete collider[Number(projId)];
           projectile[projId].active = false;
-          projectilePool.push(Number(projId));
+          world.projectilePool.push(Number(projId));
         }
       }
     }

@@ -1,9 +1,10 @@
 import { FIRE_BUTTON, JOYSTICK } from "../config";
-import { entitiesWith } from "../ecs/query";
-import { input } from "../ecs/stores";
-import { isGameOver } from "../game-phase";
-import { isInRect, overlayLayout } from "../rendering/overlay";
+import type { World } from "../ecs/world";
+import type { ScreenActions } from "../screen-actions";
+import { currentScreen } from "../rendering/overlay";
+import type { View } from "../rendering/view";
 import type { GameState, JoystickState } from "../types";
+import { pressButtonAt, toViewPoint, type Point } from "./screen-buttons";
 
 export function detectTouchDevice(): boolean {
   return (
@@ -13,78 +14,81 @@ export function detectTouchDevice(): boolean {
 }
 
 export function applyJoystickInput(
+  world: World,
   joystickState: JoystickState,
   isTouchDevice: boolean,
 ): void {
   if (!isTouchDevice || !joystickState.active) return;
-  const [playerEntityId] = entitiesWith("playerTag", "input");
+  const [playerEntityId] = world.query("playerTag", "input");
   if (playerEntityId === undefined) return;
+  const { input } = world.stores;
   input[playerEntityId].left = joystickState.dir.left;
   input[playerEntityId].right = joystickState.dir.right;
   input[playerEntityId].up = joystickState.dir.up;
 }
 
-// Client coordinates → canvas pixels, allowing for the canvas margin and border.
-function toCanvasPoint(
-  canvas: HTMLCanvasElement,
-  touch: Touch,
-): { x: number; y: number } {
-  const bounds = canvas.getBoundingClientRect();
-  return {
-    x: touch.clientX - bounds.left - canvas.clientLeft,
-    y: touch.clientY - bounds.top - canvas.clientTop,
-  };
-}
-
-// Handlers must read nested state through `state`: a restart replaces it.
+// Handlers must read nested state, the World included, through `state`: a
+// new level replaces it. The same goes for `view`, which changes when the window
+// is resized.
 export function setupTouchInput(
   canvas: HTMLCanvasElement,
+  view: View,
   state: GameState,
-  onRestart: () => void,
+  actions: ScreenActions,
 ): void {
+  // The direction from the middle of the joystick to the finger.
+  function steer({ x, y }: Point): void {
+    const dx = x - (JOYSTICK.margin + JOYSTICK.size / 2);
+    const dy = y - (view.height - JOYSTICK.margin - JOYSTICK.size / 2);
+    const threshold = JOYSTICK.size * JOYSTICK.deadzone;
+    state.joystick.dir = {
+      left: dx < -threshold,
+      right: dx > threshold,
+      up: dy < -threshold,
+    };
+  }
+
   // Only new touches (changedTouches) count, not fingers already on the screen.
   canvas.addEventListener("touchstart", (event) => {
-    if (isGameOver(state.phase)) {
-      const { button } = overlayLayout(canvas.width, canvas.height);
-      const hit = Array.from(event.changedTouches).some((touch) => {
-        const { x, y } = toCanvasPoint(canvas, touch);
-        return isInRect(x, y, button);
-      });
-      if (hit) {
-        event.preventDefault();
-        onRestart();
-      }
-      return;
-    }
-    if (state.phase !== "playing") return;
+    const onScreen = currentScreen(state, true) !== null;
+    // The finger that presses a button does nothing else: the controls only take
+    // new touches.
+    const pressed = Array.from(event.changedTouches).some((touch) =>
+      pressButtonAt(toViewPoint(canvas, touch), view, state, actions, true),
+    );
+    if (pressed) event.preventDefault();
+    if (pressed || onScreen) return;
 
     for (const touch of Array.from(event.changedTouches)) {
-      const { x, y } = toCanvasPoint(canvas, touch);
+      const { x, y } = toViewPoint(canvas, touch);
 
       if (
         state.joystick.touchId === null &&
         x >= JOYSTICK.margin &&
         x <= JOYSTICK.margin + JOYSTICK.size &&
-        y >= canvas.height - JOYSTICK.size - JOYSTICK.margin &&
-        y <= canvas.height - JOYSTICK.margin
+        y >= view.height - JOYSTICK.size - JOYSTICK.margin &&
+        y <= view.height - JOYSTICK.margin
       ) {
         state.joystick.touchId = touch.identifier;
         state.joystick.active = true;
-        state.joystick.dir = { left: false, right: false, up: false };
+        steer({ x, y });
         event.preventDefault();
       }
 
       if (
         state.fireButton.touchId === null &&
-        x >= canvas.width - FIRE_BUTTON.margin - FIRE_BUTTON.size &&
-        x <= canvas.width - FIRE_BUTTON.margin &&
-        y >= canvas.height - FIRE_BUTTON.size - FIRE_BUTTON.margin &&
-        y <= canvas.height - FIRE_BUTTON.margin
+        x >= view.width - FIRE_BUTTON.margin - FIRE_BUTTON.size &&
+        x <= view.width - FIRE_BUTTON.margin &&
+        y >= view.height - FIRE_BUTTON.size - FIRE_BUTTON.margin &&
+        y <= view.height - FIRE_BUTTON.margin
       ) {
         state.fireButton.touchId = touch.identifier;
         state.fireButton.active = true;
-        const [playerEntityId] = entitiesWith("playerTag", "input");
-        if (playerEntityId !== undefined) input[playerEntityId].fire = true;
+        const { world } = state;
+        const [playerEntityId] = world.query("playerTag", "input");
+        if (playerEntityId !== undefined) {
+          world.stores.input[playerEntityId].fire = true;
+        }
         event.preventDefault();
       }
     }
@@ -94,15 +98,7 @@ export function setupTouchInput(
     if (!state.joystick.active || state.joystick.touchId === null) return;
     for (const touch of Array.from(event.touches)) {
       if (touch.identifier === state.joystick.touchId) {
-        const { x, y } = toCanvasPoint(canvas, touch);
-        const centerX = JOYSTICK.margin + JOYSTICK.size / 2;
-        const centerY = canvas.height - JOYSTICK.margin - JOYSTICK.size / 2;
-        const dx = x - centerX;
-        const dy = y - centerY;
-        const threshold = JOYSTICK.size * JOYSTICK.deadzone;
-        state.joystick.dir.left = dx < -threshold;
-        state.joystick.dir.right = dx > threshold;
-        state.joystick.dir.up = dy < -threshold;
+        steer(toViewPoint(canvas, touch));
         event.preventDefault();
         break;
       }
@@ -114,7 +110,7 @@ export function setupTouchInput(
       if (state.joystick.active && touch.identifier === state.joystick.touchId) {
         state.joystick.dir = { left: false, right: false, up: false };
         // Stop the player now: an inactive joystick is no longer applied.
-        applyJoystickInput(state.joystick, true);
+        applyJoystickInput(state.world, state.joystick, true);
         state.joystick.touchId = null;
         state.joystick.active = false;
         event.preventDefault();

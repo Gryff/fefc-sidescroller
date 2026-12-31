@@ -1,6 +1,6 @@
 # Level Design System Research
 
-> **Status:** every step in this document is implemented, except the speed and damage power-ups. Corrected to match the code. See `spec.md` for current status.
+> **Status:** every step in this document is implemented. Corrected to match the code. See `spec.md` for current status.
 
 ## Current State
 
@@ -10,7 +10,7 @@ When this was written, the game had a clean ECS architecture but **no real conce
 - ~~**Ground is a flat line** — `canvasHeight - 200`, no platforms or terrain.~~ ✅ Platforms + `platform-collision` system implemented, spawned from level data.
 - ~~**No health/damage** — collisions are detected but have no consequence.~~ ✅ Health + damage system implemented.
 - ~~**One hardcoded boss** — placed at `canvas.width / 1.5` in screen coords.~~ ✅ Boss placed in world coords by the level file.
-- ~~**No world bounds** — the play area is effectively the canvas width.~~ ✅ `WORLD.width`, set from the level file, with camera clamping.
+- ~~**No world bounds** — the play area is effectively the canvas width.~~ ✅ `World.width`, set from the level file, with camera clamping.
 
 ---
 
@@ -36,7 +36,7 @@ All added, in `src/components/components.ts`:
 | ~~`Health`~~ | ~~`{ current: number, max: number }` for player + enemies + boss~~ ✅ Done |
 | ~~`Damage`~~ | ~~`{ amount: number }` for obstacles/enemies on contact~~ ✅ Done. I-frames are a separate `Invulnerable` component: `{ remaining: number }` in ms |
 | ~~`Solid`~~ | ~~Tag — blocks movement (platforms, walls)~~ ✅ Done |
-| ~~`Pickup`~~ | ✅ Done as `{ kind: 'coin' \| 'health', value: number }`. `speed` and `damage` are not built |
+| ~~`Pickup`~~ | ✅ Done as `{ kind: 'coin' \| 'health' \| 'speed' \| 'damage', value: number }`. `PowerUps` holds the time left of the active ones |
 | ~~`PatrolAI`~~ | ~~`{ originX, originY, range, speed, direction }` — direction is a `Direction` string union, not `±1`~~ ✅ Done |
 | ~~`BossTag`~~ | ✅ Done. The boss has it as well as `EnemyTag`. It selects the boss hit sound and the win. The boss has no AI and does not move |
 
@@ -49,13 +49,13 @@ All added, in `src/components/components.ts`:
 | ~~`pickup-collection`~~ | ~~Detects player overlap with pickups, applies effect, removes entity~~ ✅ Done, in `pickups.ts` |
 | ~~`enemy-ai`~~ | ~~Drives patrol behavior (walk back and forth within range)~~ ✅ Done |
 | ~~`camera`~~ | ~~Follows player through the world, replaces current `scrolling.ts`~~ ✅ Done |
-| ~~`level-loader`~~ | ~~Reads JSON, spawns all entities into ECS stores~~ ✅ Done, in `src/level/level-loader.ts` (platform, boss, walker, obstacle and pickup types) |
+| ~~`level-loader`~~ | ~~Reads JSON, spawns all entities into a new `World`~~ ✅ Done, in `src/level/level-loader.ts` (platform, boss, walker, obstacle and pickup types) |
 
 ---
 
 ## Level JSON Format
 
-What the loader accepts today, with one example of each entity type. The types are in `src/level/level-schema.ts`, and the full level is `public/levels/level-1.json`.
+What the loader accepts today, with one example of each entity type. The types are in `src/level/level-schema.ts`, and the full levels are in `public/levels`.
 
 ```json
 {
@@ -64,7 +64,7 @@ What the loader accepts today, with one example of each entity type. The types a
   "playerSpawn": { "x": 120, "y": 0 },
   "entities": [
     { "type": "platform", "x": 500, "y": -70, "width": 200, "height": 24 },
-    { "type": "obstacle", "subtype": "spikes", "x": 720, "y": 0, "damage": 1 },
+    { "type": "obstacle", "subtype": "spikes", "x": 695, "y": 0, "damage": 1 },
     { "type": "pickup", "subtype": "coin", "x": 500, "y": -120, "value": 10 },
     { "type": "pickup", "subtype": "health", "x": 2450, "y": -135, "value": 2 },
     {
@@ -93,12 +93,26 @@ What the loader accepts today, with one example of each entity type. The types a
 
 Differences from the original proposal:
 
-- `y` is an offset from the ground (`WORLD.groundY`), negative upwards, not an absolute position. `groundY` is not in the file: it is the window height at page load minus 200.
+- `y` is relative to the ground, negative upwards, as in the game world. Spikes and pickups with `y` 0 rest on the visible floor. The ground is drawn 200 units above the bottom of the window.
 - There is no `background` field. The image is hardcoded in `assets.ts`.
 - Obstacles have no `width` or `height`. The spike size is in `config.ts`.
 - `patrol` also needs a `direction`.
-- Pickups are `coin` or `health` and carry a `value`. There is no `amount` or `duration`.
-- An unknown `type` or `subtype` throws when the level spawns. Other entity fields are not checked.
+- Pickups are `coin`, `health`, `speed` or `damage` and carry a `value`, which is the time in seconds for the last two. There is no `amount` or `duration`; the strength of the power-ups is in `config.ts`.
+- Every field is required and checked when the file loads (`src/level/level-parser.ts`). A bad one stops the load with an error naming it, such as `entities[3].patrol.speed`. Sizes, health, damage, values, patrol range and speed must be above 0.
+- A walker with `direction` `up` or `down` floats: it is not affected by gravity, and patrols `range` above and below its `y`.
+
+### Making a level fair
+
+Measured in the browser; the player jumps about 138 high and 144 far. The playtest skill shows how to measure.
+
+- **Platform to platform:** gaps of 100 to 120 are clearable from most of the last 55 px before the edge.
+- **Height:** a platform top at -80 is reachable from the ground (-97 is the most that fits on screen).
+- **Single spike:** at least 95 between a platform's end and the spike's centre, and 70 between the spike's centre and the next platform.
+- **Blocks and walls:** a platform with `height` 64 minus its top, reaching down to the visible floor at 64.
+- **Vertical walkers:** keep `y` plus `range` below 0, or they sink into the ground, and leave 30 px or more beside them in a gap.
+- **Walkers near walls:** leave a gap of 50 px or more, both for a landing and because a walker pushed against a platform never turns.
+- **Speed pickups:** a boosted jump is about 202 far. It makes takeoff zones wider, but lands further along: check how much platform is left if the player keeps holding right. A 60 wide wall before spikes left almost nothing; a 100 wide one leaves 12 frames or more. Do not make a boosted player jump off a wall towards a spike 270 to 300 past it.
+- **Phones held upright** show only about 250 px ahead of the player, so keep bosses and guards that close to where they are fought.
 
 ### Key Design Decisions
 
@@ -106,7 +120,7 @@ Differences from the original proposal:
 - **`type` discriminator** — the loader switches on `type` to decide which components to attach.
 - **World coordinates** — `x` is in world space, not screen space. `y` is relative to the ground.
 - **Minimal but extensible** — platforms are just `x, y, width, height`. Enemies have `patrol` config. Pickups have `subtype` + `value`. Boss has sprite info. Each type carries only the fields it needs.
-- **One level = one file** — `public/levels/level-1.json`. Future levels are just more files.
+- **One level = one file** — `public/levels/level-1.json` and so on. Add a new one to `LEVELS` in `src/config.ts`.
 
 ---
 
@@ -143,16 +157,17 @@ Collectible items that the player walks over.
 |---|---|---|
 | `coin` | Adds `value` to the score | ✅ Done (not in the original proposal) |
 | `health` | Restores `value` HP to player, up to the maximum | ✅ Done |
-| `speed` | Multiplies player speed for a limited time | Not built |
-| `damage` | Multiplies projectile damage for a limited time | Not built (every projectile hit removes 1 health) |
+| `speed` | Player speed times 1.4 for `value` seconds, and until landing | ✅ Done |
+| `damage` | Shots fired in the next `value` seconds take 2 health instead of 1 | ✅ Done |
 
-- Components: `Position`, `Collider`, `Sprite`, `Pickup`, `PickupTag`
+- Components: `Position`, `Collider`, `Pickup`, `PickupTag`, and `Sprite` for coins
 - On overlap with player: apply effect, destroy entity
-- Both kinds are drawn with the donut sprite for now
+- Coins are drawn with the donut sprite, the others as badges by `rendering/power-ups.ts`
+- `power-ups.ts` in `systems` counts the time down
 
 ### Boss
 
-Special enemy at the end of the level. Has more health than a walker (10 against 2 in level 1) and deals the same damage. It uses the `blackledge` sprite, stands still, and loses health when hit by projectiles. Killing it wins the game.
+Special enemy at the end of the level. Has more health than a walker (10 against 2 in level 1) and deals the same damage. It uses the `blackledge` sprite, stands still, and loses health when hit by projectiles. Killing it clears the level.
 
 - Components: same as enemy + `BossTag`, without `Velocity` and `PatrolAI`
 - `sprite-animation.ts` animates it (one looping row, `frameCount` from the level), `health-damage.ts` handles projectile hits
@@ -187,8 +202,8 @@ Built in layers, each one testable independently:
 4. ~~**Health + damage system** — Add health to player and boss. Existing projectile hits now reduce boss HP. Contact damage from boss hurts player. HUD shows health.~~ ✅ Done (health is shown by floating bars, not in the HUD)
 5. ~~**Enemies** — Walker enemies with patrol AI, spawned from level data. Take damage from projectiles, deal contact damage.~~ ✅ Done (component-driven contact damage via `Damage`; walker uses asset-pack character sprites rather than a colored rect)
 6. ~~**Obstacles** — Static hazards loaded from level data that deal damage.~~ ✅ Done (floor spikes)
-7. **Pickups** — Health and power-up items scattered through the level. Coins and health ✅ done; speed and damage power-ups not built.
-8. ~~**Level completion** — Boss death triggers win state.~~ ✅ Done (see `meta/plans/game-states.md`). A level without a boss cannot be won, and there is no next level yet.
+7. ~~**Pickups** — Health and power-up items scattered through the level.~~ ✅ Done
+8. ~~**Level completion** — Boss death triggers win state.~~ ✅ Done (see `meta/plans/game-states.md`). A level without a boss cannot be won. The next level follows (`enterNextLevel` in `src/game-state.ts`).
 
 ---
 
@@ -196,7 +211,7 @@ Built in layers, each one testable independently:
 
 ✅ Implemented in `src/__tests__/platform-collision.test.ts` — all 10 cases below are covered.
 
-Platform collision is the first system with a **resolution phase**, so it warrants thorough unit tests. Use the existing vitest pattern (see `src/__tests__/collision.test.ts`): reset stores, create entities, invoke the system directly, assert on store state.
+Platform collision is the first system with a **resolution phase**, so it warrants thorough unit tests. Use the existing vitest pattern (see `src/__tests__/collision.test.ts`): make a new `World`, create entities, invoke the system directly, assert on store state.
 
 ### `platform-collision.test.ts` cases
 

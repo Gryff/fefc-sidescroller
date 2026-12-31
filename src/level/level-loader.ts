@@ -1,4 +1,3 @@
-import { setWorld, WORLD } from "../config";
 import {
   createAssetPackPlayer,
   createBoss,
@@ -7,112 +6,48 @@ import {
   createSpike,
   createWalker,
 } from "../ecs/entities";
+import { World } from "../ecs/world";
+import { parseLevel } from "./level-parser";
 import type { LevelData } from "./level-schema";
-
-export function validateLevel(data: unknown): asserts data is LevelData {
-  if (!data || typeof data !== "object") {
-    throw new Error("Level data must be an object");
-  }
-  const d = data as Record<string, unknown>;
-  if (!d.world || typeof d.world !== "object") {
-    throw new Error("Level data missing required field: 'world'");
-  }
-  if (typeof (d.world as Record<string, unknown>).width !== "number") {
-    throw new Error("Level data missing required field: 'world.width'");
-  }
-  if (!d.playerSpawn || typeof d.playerSpawn !== "object") {
-    throw new Error("Level data missing required field: 'playerSpawn'");
-  }
-}
 
 export async function loadLevel(path: string): Promise<LevelData> {
   const res = await fetch(path);
-  const data: unknown = await res.json();
-  validateLevel(data);
-  return data;
+  if (!res.ok) throw new Error(`Cannot load ${path}: HTTP ${res.status}`);
+  try {
+    return parseLevel(await res.json());
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(`Invalid level ${path}: ${reason}`, { cause: error });
+  }
 }
 
-export async function spawnLevel(data: LevelData): Promise<void> {
-  setWorld({ width: data.world.width });
+// Builds the level in a World of its own, so a failure affects nothing else.
+export async function spawnLevel(data: LevelData): Promise<World> {
+  const world = new World(data.world.width);
 
-  await createAssetPackPlayer({
-    x: data.playerSpawn.x,
-    y: WORLD.groundY + data.playerSpawn.y,
-  });
+  await createAssetPackPlayer(world, data.playerSpawn);
 
   for (const entity of data.entities) {
-    const worldY = WORLD.groundY + entity.y;
     switch (entity.type) {
       case "platform":
-        createPlatform(entity.x, worldY, entity.width, entity.height);
+        createPlatform(world, entity.x, entity.y, entity.width, entity.height);
         break;
       case "boss":
-        await createBoss({
-          sprite: entity.sprite,
-          x: entity.x,
-          y: worldY,
-          health: entity.health,
-          damage: entity.damage,
-          spriteWidth: entity.spriteWidth,
-          spriteHeight: entity.spriteHeight,
-          frameCount: entity.frameCount,
-        });
+        await createBoss(world, entity);
         break;
       case "enemy":
-        switch (entity.subtype) {
-          case "walker":
-            await createWalker({
-              x: entity.x,
-              y: worldY,
-              health: entity.health,
-              damage: entity.damage,
-              range: entity.patrol.range,
-              speed: entity.patrol.speed,
-              direction: entity.patrol.direction,
-            });
-            break;
-          default: {
-            const bad = entity as { subtype: string };
-            throw new Error(`Unknown enemy subtype: '${bad.subtype}'`);
-          }
-        }
+        await createWalker(world, { ...entity, ...entity.patrol });
         break;
       case "obstacle":
-        switch (entity.subtype) {
-          case "spikes":
-            await createSpike({
-              x: entity.x,
-              groundY: worldY,
-              damage: entity.damage,
-            });
-            break;
-          default: {
-            const bad = entity as { subtype: string };
-            throw new Error(`Unknown obstacle subtype: '${bad.subtype}'`);
-          }
-        }
+        await createSpike(world, entity);
         break;
       case "pickup":
-        switch (entity.subtype) {
-          case "coin":
-          case "health":
-            await createPickup({
-              kind: entity.subtype,
-              value: entity.value,
-              x: entity.x,
-              groundY: worldY,
-            });
-            break;
-          default: {
-            const bad = entity as { subtype: string };
-            throw new Error(`Unknown pickup subtype: '${bad.subtype}'`);
-          }
-        }
+        await createPickup(world, { ...entity, kind: entity.subtype });
         break;
-      default: {
-        const bad = entity as { type: string };
-        throw new Error(`Unknown entity type: '${bad.type}'`);
-      }
+      default:
+        // Fails to compile if an entity type is not handled above.
+        entity satisfies never;
     }
   }
+  return world;
 }

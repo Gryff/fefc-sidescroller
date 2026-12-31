@@ -57,6 +57,7 @@ export type Projectile = Record<
   EntityId,
   {
     active: boolean;
+    damage: number; // health taken by a hit, set when the shot is fired
   }
 >;
 
@@ -66,15 +67,26 @@ export type BossTag = Record<EntityId, true>;
 export type ObstacleTag = Record<EntityId, true>;
 export type PickupTag = Record<EntityId, true>;
 
-export type PickupKind = "coin" | "health";
+// Effects that last for a time.
+export type PowerUpKind = "speed" | "damage";
+export type PickupKind = "coin" | "health" | PowerUpKind;
 
 export type Pickup = Record<
   EntityId,
   {
     kind: PickupKind;
-    /** Coins add this to the score; health restores this many points. */
+    /**
+     * Coins add this to the score; health restores this many points; speed and
+     * damage last this many seconds.
+     */
     value: number;
   }
+>;
+
+// The active power-ups. Times are in milliseconds.
+export type PowerUps = Record<
+  EntityId,
+  Partial<Record<PowerUpKind, { remaining: number; duration: number }>>
 >;
 export type Solid = Record<EntityId, true>;
 export type Grounded = Record<EntityId, true>;

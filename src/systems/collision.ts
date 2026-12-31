@@ -1,5 +1,4 @@
-import { entitiesWith } from "../ecs/query";
-import { collider, collisionEvents, position } from "../ecs/stores";
+import type { World } from "../ecs/world";
 
 export interface Rect {
   left: number;
@@ -17,13 +16,14 @@ export function aabbOverlap(a: Rect, b: Rect): boolean {
   );
 }
 
-export function updateCollision(): void {
+export function updateCollision(world: World): void {
+  const { collider, collisionEvents, position } = world.stores;
   // Clear previous frame's events
   for (const id in collisionEvents) {
     delete collisionEvents[id];
   }
 
-  const entities = entitiesWith("position", "collider");
+  const entities = world.query("position", "collider");
   const len = entities.length;
 
   for (let i = 0; i < len; i++) {

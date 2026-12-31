@@ -1,14 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { aabbOverlap, updateCollision } from "../systems/collision";
 import type { Rect } from "../systems/collision";
-import { resetStores } from "../ecs/stores";
-import {
-  collider,
-  collisionEvents,
-  createEntity,
-  position,
-} from "../ecs/stores";
+import { World } from "../ecs/world";
 import { COLLISION_LAYER, COLLISION_MASK } from "../config";
+
+let world = new World(3200);
+let { collider, collisionEvents, position } = world.stores;
 
 describe("aabbOverlap", () => {
   const baseRect: Rect = { left: 0, right: 10, top: 0, bottom: 10 };
@@ -51,11 +48,12 @@ describe("aabbOverlap", () => {
 
 describe("updateCollision", () => {
   beforeEach(() => {
-    resetStores();
+    world = new World(3200);
+    ({ collider, collisionEvents, position } = world.stores);
   });
 
   it("detects collision between player and enemy", () => {
-    const player = createEntity();
+    const player = world.createEntity();
     position[player] = { x: 100, y: 100 };
     collider[player] = {
       width: 40,
@@ -66,7 +64,7 @@ describe("updateCollision", () => {
       mask: COLLISION_MASK.PLAYER,
     };
 
-    const enemy = createEntity();
+    const enemy = world.createEntity();
     position[enemy] = { x: 110, y: 100 };
     collider[enemy] = {
       width: 60,
@@ -77,7 +75,7 @@ describe("updateCollision", () => {
       mask: COLLISION_MASK.ENEMY,
     };
 
-    updateCollision();
+    updateCollision(world);
 
     expect(collisionEvents[player]).toBeDefined();
     expect(collisionEvents[player].collidingWith).toContain(enemy);
@@ -86,7 +84,7 @@ describe("updateCollision", () => {
   });
 
   it("does not detect collision between player and projectile (mask filtering)", () => {
-    const player = createEntity();
+    const player = world.createEntity();
     position[player] = { x: 100, y: 100 };
     collider[player] = {
       width: 40,
@@ -97,7 +95,7 @@ describe("updateCollision", () => {
       mask: COLLISION_MASK.PLAYER,
     };
 
-    const proj = createEntity();
+    const proj = world.createEntity();
     position[proj] = { x: 100, y: 100 };
     collider[proj] = {
       width: 32,
@@ -108,14 +106,14 @@ describe("updateCollision", () => {
       mask: COLLISION_MASK.PROJECTILE,
     };
 
-    updateCollision();
+    updateCollision(world);
 
     expect(collisionEvents[player]).toBeUndefined();
     expect(collisionEvents[proj]).toBeUndefined();
   });
 
   it("detects collision between projectile and enemy", () => {
-    const proj = createEntity();
+    const proj = world.createEntity();
     position[proj] = { x: 200, y: 200 };
     collider[proj] = {
       width: 32,
@@ -126,7 +124,7 @@ describe("updateCollision", () => {
       mask: COLLISION_MASK.PROJECTILE,
     };
 
-    const enemy = createEntity();
+    const enemy = world.createEntity();
     position[enemy] = { x: 210, y: 200 };
     collider[enemy] = {
       width: 60,
@@ -137,14 +135,14 @@ describe("updateCollision", () => {
       mask: COLLISION_MASK.ENEMY,
     };
 
-    updateCollision();
+    updateCollision(world);
 
     expect(collisionEvents[proj]).toBeDefined();
     expect(collisionEvents[proj].collidingWith).toContain(enemy);
   });
 
   it("detects collision between player and obstacle", () => {
-    const player = createEntity();
+    const player = world.createEntity();
     position[player] = { x: 100, y: 100 };
     collider[player] = {
       width: 40,
@@ -155,7 +153,7 @@ describe("updateCollision", () => {
       mask: COLLISION_MASK.PLAYER,
     };
 
-    const spike = createEntity();
+    const spike = world.createEntity();
     position[spike] = { x: 110, y: 100 };
     collider[spike] = {
       width: 60,
@@ -166,7 +164,7 @@ describe("updateCollision", () => {
       mask: COLLISION_MASK.OBSTACLE,
     };
 
-    updateCollision();
+    updateCollision(world);
 
     expect(collisionEvents[player]).toBeDefined();
     expect(collisionEvents[player].collidingWith).toContain(spike);
@@ -175,7 +173,7 @@ describe("updateCollision", () => {
   });
 
   it("does not detect collision between projectile and obstacle (mask filtering)", () => {
-    const proj = createEntity();
+    const proj = world.createEntity();
     position[proj] = { x: 100, y: 100 };
     collider[proj] = {
       width: 32,
@@ -186,7 +184,7 @@ describe("updateCollision", () => {
       mask: COLLISION_MASK.PROJECTILE,
     };
 
-    const spike = createEntity();
+    const spike = world.createEntity();
     position[spike] = { x: 100, y: 100 };
     collider[spike] = {
       width: 60,
@@ -197,14 +195,14 @@ describe("updateCollision", () => {
       mask: COLLISION_MASK.OBSTACLE,
     };
 
-    updateCollision();
+    updateCollision(world);
 
     expect(collisionEvents[proj]).toBeUndefined();
     expect(collisionEvents[spike]).toBeUndefined();
   });
 
   it("does not detect collision between enemy and obstacle (mask filtering)", () => {
-    const walker = createEntity();
+    const walker = world.createEntity();
     position[walker] = { x: 100, y: 100 };
     collider[walker] = {
       width: 40,
@@ -215,7 +213,7 @@ describe("updateCollision", () => {
       mask: COLLISION_MASK.ENEMY,
     };
 
-    const spike = createEntity();
+    const spike = world.createEntity();
     position[spike] = { x: 100, y: 100 };
     collider[spike] = {
       width: 60,
@@ -226,14 +224,14 @@ describe("updateCollision", () => {
       mask: COLLISION_MASK.OBSTACLE,
     };
 
-    updateCollision();
+    updateCollision(world);
 
     expect(collisionEvents[walker]).toBeUndefined();
     expect(collisionEvents[spike]).toBeUndefined();
   });
 
   it("does not report collision when entities are far apart", () => {
-    const a = createEntity();
+    const a = world.createEntity();
     position[a] = { x: 0, y: 0 };
     collider[a] = {
       width: 10,
@@ -244,7 +242,7 @@ describe("updateCollision", () => {
       mask: COLLISION_MASK.PLAYER,
     };
 
-    const b = createEntity();
+    const b = world.createEntity();
     position[b] = { x: 500, y: 500 };
     collider[b] = {
       width: 10,
@@ -255,14 +253,14 @@ describe("updateCollision", () => {
       mask: COLLISION_MASK.ENEMY,
     };
 
-    updateCollision();
+    updateCollision(world);
 
     expect(collisionEvents[a]).toBeUndefined();
     expect(collisionEvents[b]).toBeUndefined();
   });
 
   it("clears previous frame events", () => {
-    const a = createEntity();
+    const a = world.createEntity();
     position[a] = { x: 100, y: 100 };
     collider[a] = {
       width: 40,
@@ -273,7 +271,7 @@ describe("updateCollision", () => {
       mask: COLLISION_MASK.PLAYER,
     };
 
-    const b = createEntity();
+    const b = world.createEntity();
     position[b] = { x: 100, y: 100 };
     collider[b] = {
       width: 40,
@@ -284,12 +282,12 @@ describe("updateCollision", () => {
       mask: COLLISION_MASK.ENEMY,
     };
 
-    updateCollision();
+    updateCollision(world);
     expect(collisionEvents[a]).toBeDefined();
 
     // Move b far away so no collision
     position[b].x = 9999;
-    updateCollision();
+    updateCollision(world);
     expect(collisionEvents[a]).toBeUndefined();
   });
 });

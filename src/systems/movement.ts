@@ -1,3 +1,4 @@
+import type { World } from "../ecs/world";
 import type { GameEvent } from "../game-events";
 import { updateLanding } from "./landing";
 import { resolveWorldGround, updatePhysics } from "./physics";
@@ -8,12 +9,12 @@ const TARGET_FRAME_MS = 1000 / 60;
 
 // One movement step. The order matters: platforms clear `grounded`, the world
 // ground sets it again, and landing reads the final value.
-export function updateMovement(delta: number): GameEvent[] {
+export function updateMovement(world: World, delta: number): GameEvent[] {
   const events: GameEvent[] = [];
-  const { playerJumped } = updatePhysics(delta / TARGET_FRAME_MS);
+  const { playerJumped } = updatePhysics(world, delta / TARGET_FRAME_MS);
   if (playerJumped) events.push({ type: "jump" });
-  updatePlatformCollision();
-  resolveWorldGround();
-  if (updateLanding(delta)) events.push({ type: "land" });
+  updatePlatformCollision(world);
+  resolveWorldGround(world);
+  if (updateLanding(world, delta)) events.push({ type: "land" });
   return events;
 }

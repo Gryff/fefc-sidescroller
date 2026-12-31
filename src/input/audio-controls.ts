@@ -3,18 +3,25 @@ import type { GameAudio } from "../audio";
 export function setupAudioControls(
   audio: GameAudio,
   button: HTMLButtonElement,
+  isPaused: () => boolean,
 ): void {
+  // A key press or tap on the pause screen must not bring the sound back.
+  // Resuming the game does that.
+  function resumeUnlessPaused(): void {
+    if (!isPaused()) audio.resume();
+  }
+
   // Browsers only allow sound after a user gesture. These listeners stay for
   // good, because a resume can fail and iOS can interrupt audio at any time.
   for (const type of ["keydown", "touchend", "click"]) {
-    window.addEventListener(type, () => audio.resume(), { capture: true });
+    window.addEventListener(type, resumeUnlessPaused, { capture: true });
   }
 
   // The page may have been opened in a background tab.
   if (document.hidden) audio.suspend();
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) audio.suspend();
-    else audio.resume();
+    else resumeUnlessPaused();
   });
 
   function updateLabel(): void {

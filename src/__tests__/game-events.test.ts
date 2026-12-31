@@ -11,6 +11,8 @@ it.each<[GameEvent, string]>([
   [{ type: "hit", target: "walker", died: false }, "enemyHit"],
   [{ type: "pickup", kind: "coin", value: 0 }, "coin"],
   [{ type: "pickup", kind: "health", value: 1 }, "health"],
+  [{ type: "pickup", kind: "speed", value: 5 }, "powerUp"],
+  [{ type: "pickup", kind: "damage", value: 10 }, "powerUp"],
 ])("%o plays %s", (event, sound) => {
   expect(soundFor(event)).toBe(sound);
 });

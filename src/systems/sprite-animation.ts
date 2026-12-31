@@ -1,15 +1,20 @@
 import type { EntityId } from "../components/components";
-import { sprite } from "../ecs/stores";
+import type { World } from "../ecs/world";
 
-export function setAnimation(entityId: EntityId, name: string): void {
-  const s = sprite[entityId];
+export function setAnimation(
+  world: World,
+  entityId: EntityId,
+  name: string,
+): void {
+  const s = world.stores.sprite[entityId];
   if (!s?.animations || s.currentAnimation === name) return;
   s.currentAnimation = name;
   s.currentFrame = 0;
   s.animationElapsed = 0;
 }
 
-export function updateSpriteAnimation(delta: number): void {
+export function updateSpriteAnimation(world: World, delta: number): void {
+  const { sprite } = world.stores;
   for (const id in sprite) {
     const s = sprite[id];
     if (!s?.animations || !s.currentAnimation) continue;

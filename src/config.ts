@@ -1,5 +1,8 @@
 import type { AnimationMap } from "./components/components";
 
+// In playing order. Winning the last one wins the game.
+export const LEVELS = ["/levels/level-1.json", "/levels/level-2.json"] as const;
+
 // All game constants in one place for easy tuning.
 // Speed/velocity/gravity values are expressed in units-per-frame at 60fps.
 // The game loop normalises delta time (dt=1.0 at 60fps) before passing it to
@@ -23,7 +26,14 @@ export const PLAYER = {
 
 export const PHYSICS = {
   gravity: 0.5,
-  groundOffset: 200,
+} as const;
+
+// Distances in world units.
+export const VIEW = {
+  groundOffset: 200, // from the bottom of the view up to world y = 0
+  // The level is zoomed out if the window is shorter than this. Fits the health
+  // bar of a player jumping from the highest platform (top at y = -97).
+  minWorldHeight: 510,
 } as const;
 
 // A shorter time in the air makes no landing sound.
@@ -37,6 +47,35 @@ export const BOSS = {
 
 export const PROJECTILE = {
   speed: 8,
+  damage: 1,
+} as const;
+
+// How long each lasts is the pickup's `value` in the level file.
+export const POWER_UPS = {
+  speedMultiplier: 1.4,
+  damageMultiplier: 2,
+  warningMs: 1500, // the time bar flashes for this long at the end
+  flashMs: 125,
+} as const;
+
+// Colours and symbols of the pickups that are drawn as shapes. The coin is a
+// donut.
+export const PICKUP_COLORS = {
+  health: "#c62828",
+  speed: "#1565c0",
+  damage: "#e65100",
+} as const;
+
+// Active power-ups, side by side under the score. Both together end left of the
+// pause button in a window 320 px wide.
+export const POWER_UP_HUD = {
+  x: 16,
+  y: 46,
+  iconSize: 24,
+  barWidth: 40,
+  barHeight: 8,
+  gap: 4, // between icon and bar
+  spacing: 8, // between power-ups
 } as const;
 
 export const JOYSTICK = {
@@ -51,17 +90,6 @@ export const FIRE_BUTTON = {
   margin: 32,
   opacity: 0.8,
 } as const;
-
-const _world = {
-  width: 3200,
-  groundY: (typeof window !== "undefined" ? window.innerHeight : 768) - 200,
-};
-
-export const WORLD: Readonly<typeof _world> = _world;
-
-export function setWorld(config: { width: number }): void {
-  _world.width = config.width;
-}
 
 export const BACKGROUND = {
   sourceWidthDivisor: 3,
@@ -94,12 +122,12 @@ export const SPIKES = {
   frameWidth: 21,
   frameHeight: 21,
   scale: 3,
-  // Entities rest with position.y === WORLD.groundY, but sprites draw centred
+  // Entities rest with position.y === 0, but sprites draw centred
   // on position, so the player's feet (64px frame at scale 2) land 64px below
-  // groundY. Spikes align their sprite bottom to that visible floor line.
+  // that. Spikes align their sprite bottom to that visible floor line.
   floorOffset: 64,
   // The hitbox sits above the visible tips so it overlaps the player's
-  // collider, which is centred near groundY rather than at the drawn feet.
+  // collider, which is centred near y = 0 rather than at the drawn feet.
   collider: { width: 60, height: 40, offsetX: 0, offsetY: -12 },
 } as const;
 
@@ -144,20 +172,29 @@ export const HEALTH_BAR = {
   borderWidth: 1,
 } as const;
 
-// Win / lose overlay. Text offsets are distances above the canvas centre; the
-// restart button (touch devices) starts at the centre line.
+// Left of the sound button, which is in index.html: 16 px
+// from the right, 88 px wide and also 12 px from the top.
+export const PAUSE_BUTTON = {
+  size: 44,
+  top: 12,
+  right: 112,
+} as const;
+
+// Text screens: start, pause, win and lose. From top to bottom: a title, lines
+// of text, a hint and a button.
 export const OVERLAY = {
   dimColor: "rgba(0, 0, 0, 0.55)",
-  wonColor: "#ffd84d",
+  titleColor: "#ffd84d",
   lostColor: "#ff4444",
   textColor: "#ffffff",
   titleMaxSize: 48,
   titleWidthRatio: 0.12,
-  titleOffset: 108,
-  scoreSize: 24,
-  scoreOffset: 62,
-  hintSize: 18,
-  hintOffset: 26,
+  titleCharWidth: 0.72, // of the font size: bold capitals, a little generous
+  sideMargin: 16,
+  minTop: 60, // below the score, pause and sound buttons
+  textSize: 18,
+  lineHeight: 24,
+  gap: 10, // after the title and around the hint
   buttonWidth: 200,
   buttonHeight: 56,
   buttonColor: "#2e7d32",

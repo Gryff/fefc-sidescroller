@@ -1,11 +1,14 @@
-import { PHYSICS, PLAYER, WORLD } from "../config";
-import { entitiesWith } from "../ecs/query";
-import { flying, grounded, input, position, velocity } from "../ecs/stores";
+import { PHYSICS, PLAYER } from "../config";
+import type { World } from "../ecs/world";
 
-export function updatePhysics(dt: number): { playerJumped: boolean } {
+export function updatePhysics(
+  world: World,
+  dt: number,
+): { playerJumped: boolean } {
+  const { flying, grounded, input, position, velocity } = world.stores;
   // Jump impulse (player-specific, reads grounded from previous frame)
   let playerJumped = false;
-  const [playerEntityId] = entitiesWith("playerTag", "velocity", "input");
+  const [playerEntityId] = world.query("playerTag", "velocity", "input");
   if (
     playerEntityId !== undefined &&
     input[playerEntityId].up &&
@@ -17,7 +20,7 @@ export function updatePhysics(dt: number): { playerJumped: boolean } {
   }
 
   // Gravity + integrate for every entity with position + velocity.
-  for (const id of entitiesWith("position", "velocity")) {
+  for (const id of world.query("position", "velocity")) {
     if (!(id in flying)) {
       velocity[id].y += PHYSICS.gravity * dt;
     }
@@ -32,11 +35,12 @@ export function updatePhysics(dt: number): { playerJumped: boolean } {
 // entities that cleared their flag during platform resolution. Applies to
 // every non-flying velocity-bearing entity so walkers (and anything else
 // subject to gravity) rest on the world floor, not just the player.
-export function resolveWorldGround(): void {
-  for (const id of entitiesWith("position", "velocity")) {
+export function resolveWorldGround(world: World): void {
+  const { flying, grounded, position, velocity } = world.stores;
+  for (const id of world.query("position", "velocity")) {
     if (id in flying) continue;
-    if (position[id].y >= WORLD.groundY) {
-      position[id].y = WORLD.groundY;
+    if (position[id].y >= 0) {
+      position[id].y = 0;
       velocity[id].y = 0;
       grounded[id] = true;
     }

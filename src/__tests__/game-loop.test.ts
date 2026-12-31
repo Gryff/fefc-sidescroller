@@ -4,29 +4,32 @@ import {
   CHARACTER_ANIMATIONS,
   COLLISION_LAYER,
   COLLISION_MASK,
-  WORLD,
+  PLAYER,
+  POWER_UPS,
 } from "../config";
-import {
+import { World } from "../ecs/world";
+import { startGameLoop } from "../game-loop";
+import { createGameState, pauseGame, enterNextLevel } from "../game-state";
+import { setupKeyboardInput } from "../input/keyboard";
+import { render } from "../rendering/renderer";
+import { computeView } from "../rendering/view";
+import { createScreenActions } from "../screen-actions";
+import type { GameAssets, GameContext, GameState } from "../types";
+
+let world = new World(3200);
+let {
   bossTag,
-  collider,
-  createEntity,
   damage,
   enemyTag,
   health,
   input,
+  invulnerable,
   pickup,
-  playerTag,
   position,
   projectile,
-  projectilePool,
-  resetStores,
   sprite,
   velocity,
-} from "../ecs/stores";
-import { startGameLoop } from "../game-loop";
-import { createGameState, restartGame } from "../game-state";
-import { setupKeyboardInput } from "../input/keyboard";
-import type { GameAssets, GameContext, GameState } from "../types";
+} = world.stores;
 
 vi.mock("../rendering/renderer", () => ({ render: vi.fn() }));
 
@@ -46,9 +49,14 @@ function tick(count = 1): void {
   for (let i = 0; i < count; i++) nextFrame((now += FRAME_MS));
 }
 
-function spawn(layer: keyof typeof COLLISION_LAYER, x: number): number {
-  const id = createEntity();
-  position[id] = { x, y: WORLD.groundY };
+function spawn(
+  layer: keyof typeof COLLISION_LAYER,
+  x: number,
+  into = world,
+): number {
+  const { collider, position } = into.stores;
+  const id = into.createEntity();
+  position[id] = { x, y: 0 };
   collider[id] = {
     width: 20,
     height: 20,
@@ -60,40 +68,58 @@ function spawn(layer: keyof typeof COLLISION_LAYER, x: number): number {
   return id;
 }
 
+function spawnPlayer(into: World): number {
+  const { input, playerTag, velocity } = into.stores;
+  const id = spawn("PLAYER", PLAYER_X, into);
+  playerTag[id] = true;
+  velocity[id] = { x: 0, y: 0 };
+  input[id] = { left: false, right: false, up: false, fire: false };
+  return id;
+}
+
 function spawnShotEnemy(hp: number): number {
   const id = spawn("ENEMY", FAR_X);
   enemyTag[id] = true;
   health[id] = { current: hp, max: hp };
-  projectile[spawn("PROJECTILE", FAR_X)] = { active: true };
+  projectile[spawn("PROJECTILE", FAR_X)] = { active: true, damage: 1 };
   return id;
 }
 
 const sounds = () => playSfx.mock.calls.map(([name]) => name);
 
 beforeEach(() => {
-  resetStores();
-  projectilePool.length = 0;
+  world = new World(3200);
+  ({
+    bossTag,
+    damage,
+    enemyTag,
+    health,
+    input,
+    invulnerable,
+    pickup,
+    position,
+    projectile,
+    sprite,
+    velocity,
+  } = world.stores);
   vi.spyOn(console, "log").mockImplementation(() => {});
   vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
     nextFrame = callback;
     return 0;
   });
 
-  playerId = spawn("PLAYER", PLAYER_X);
-  playerTag[playerId] = true;
-  velocity[playerId] = { x: 0, y: 0 };
-  input[playerId] = { left: false, right: false, up: false, fire: false };
+  playerId = spawnPlayer(world);
   health[playerId] = { current: 2, max: 5 };
 
   now = 0;
-  state = createGameState();
+  state = createGameState(world);
   playSfx.mockClear();
   playMusic.mockClear();
   gameCtx = {
-    canvas: { width: 1280, height: 720 },
+    view: computeView(1280, 720),
     isTouchDevice: false,
     projectileSpriteTemplate: { image: { complete: true } },
-    audio: { playSfx, playMusic } as unknown as GameAudio,
+    audio: { playSfx, playMusic, resume: vi.fn(), suspend: vi.fn() } as unknown as GameAudio,
   } as unknown as GameContext;
   startGameLoop(gameCtx, state, {} as GameAssets);
   tick(); // the first tick has a zero delta
@@ -158,11 +184,67 @@ describe("game loop sounds", () => {
     expect(playMusic.mock.calls).toEqual([["lost"]]);
   });
 
-  it("is silent while restarting", () => {
+  it("is silent while loading", () => {
     input[playerId].up = true;
-    state.phase = "restarting";
+    state.phase = "loading";
     tick(5);
     expect(sounds()).toEqual([]);
+  });
+});
+
+describe.each(["start", "paused", "loading"] as const)("game loop while %s", (phase) => {
+  it("keeps drawing the level, which stands still", () => {
+    velocity[playerId].x = 3;
+    input[playerId].right = true;
+    invulnerable[playerId] = { remaining: 500 };
+    const before = structuredClone(world.stores);
+    state.phase = phase;
+    vi.mocked(render).mockClear();
+
+    tick(5);
+
+    expect(render).toHaveBeenCalledTimes(5);
+    expect(world.stores).toEqual(before);
+  });
+
+  it("keeps the camera inside the level when the window gets wider", () => {
+    position[playerId].x = 3100;
+    tick();
+    expect(state.camera.x).toBe(3200 - 1280);
+    state.phase = phase;
+
+    Object.assign(gameCtx.view, computeView(2000, 720));
+    tick();
+
+    expect(state.camera.x).toBe(3200 - 2000);
+  });
+});
+
+describe("pausing in mid-air", () => {
+  it("continues the same jump, in the same place", () => {
+    const jump = (pauseAt: number): number[] => {
+      position[playerId].y = 0;
+      velocity[playerId].y = 0;
+      tick();
+      input[playerId].up = true;
+      tick();
+      input[playerId].up = false;
+      const path: number[] = [];
+      for (let i = 0; i < 50; i++) {
+        if (i === pauseAt) {
+          pauseGame(state);
+          now += 60_000; // no frames while the page is hidden
+          tick(30);
+          state.phase = "playing";
+        }
+        tick();
+        path.push(position[playerId].y);
+      }
+      return path;
+    };
+    const paused = jump(12);
+    expect(Math.min(...paused)).toBeLessThan(-100);
+    jump(-1).forEach((y, i) => expect(paused[i]).toBeCloseTo(y));
   });
 });
 
@@ -204,11 +286,67 @@ describe("game loop event order", () => {
   });
 });
 
+describe("best score", () => {
+  it("includes a coin taken in the tick that ends the level", () => {
+    pickup[spawn("PICKUP", PLAYER_X)] = { kind: "coin", value: 10 };
+    bossTag[spawnShotEnemy(1)] = true;
+    tick();
+    expect(state).toMatchObject({ phase: "won", score: 10, best: { score: 10 } });
+  });
+
+  it("does not change before the end", () => {
+    pickup[spawn("PICKUP", PLAYER_X)] = { kind: "coin", value: 10 };
+    tick(10);
+    expect(state).toMatchObject({ phase: "playing", score: 10, best: { score: 0 } });
+  });
+});
+
+describe("power-ups", () => {
+  const active = () => state.world.stores.powerUps[playerId];
+
+  it("speed the player up without scoring, stop while paused, and end", () => {
+    pickup[spawn("PICKUP", PLAYER_X)] = { kind: "speed", value: 1 };
+    tick(2);
+    expect(state.score).toBe(0);
+    const taken = active()?.speed?.remaining;
+    expect(taken).toBeGreaterThan(900);
+
+    pauseGame(state);
+    tick(200);
+    expect(active()?.speed?.remaining).toBe(taken);
+
+    state.phase = "playing";
+    input[playerId].right = true;
+    const { x } = position[playerId];
+    tick();
+    expect(position[playerId].x - x).toBeCloseTo(
+      PLAYER.speed * POWER_UPS.speedMultiplier,
+    );
+    tick(60);
+    expect(active()).toEqual({});
+  });
+
+  it.each(["won", "lost"] as const)("are gone in the level after %s", async (phase) => {
+    pickup[spawn("PICKUP", PLAYER_X)] = { kind: "damage", value: 60 };
+    tick(2);
+    expect(active()?.damage).toBeDefined();
+    state.phase = phase;
+    await enterNextLevel(state, () => {
+      const next = new World(3200);
+      spawnPlayer(next);
+      return Promise.resolve(next);
+    });
+    tick();
+    expect(state.world.stores.powerUps).toEqual({});
+  });
+});
+
 describe("firing", () => {
-  let press: (code: string, repeat?: boolean) => void;
+  let press: (code: string, repeat?: boolean, key?: string) => void;
   let release: (code: string) => void;
   const shots = () => sounds().filter((name) => name === "shoot").length;
-  const projectiles = () => Object.keys(projectile).length;
+  const projectiles = () =>
+    Object.keys(state.world.stores.projectile).length;
 
   beforeEach(() => {
     const handlers: Record<string, (event: unknown) => void> = {};
@@ -217,8 +355,12 @@ describe("firing", () => {
         handlers[type] = handler;
       },
     });
-    setupKeyboardInput(state, () => {});
-    press = (code, repeat = false) => handlers.keydown({ code, repeat });
+    setupKeyboardInput(
+      state,
+      createScreenActions(state, gameCtx.audio, () => Promise.reject(new Error())),
+    );
+    press = (code, repeat = false, key = "") =>
+      handlers.keydown({ code, repeat, key });
     release = (code) => handlers.keyup({ code });
   });
 
@@ -243,7 +385,52 @@ describe("firing", () => {
     expect(projectiles()).toBe(5);
   });
 
+  it("starts with Space without firing, however long it is held", () => {
+    state.phase = "start";
+    press("Space");
+    expect(state.phase).toBe("playing");
+    for (let i = 0; i < 5; i++) {
+      press("Space", true);
+      tick(5);
+    }
+    expect(shots()).toBe(0);
+    release("Space");
+    press("Space");
+    tick();
+    expect(shots()).toBe(1);
+  });
+
+  it.each([
+    ["Escape", ""],
+    ["KeyP", "p"],
+    ["Enter", ""],
+  ])("resumes with %s; Space does nothing and held keys are dropped", (code, key) => {
+    press("ArrowRight");
+    press("Space");
+    press("Escape");
+    expect(state.phase).toBe("paused");
+    press("ArrowRight", true);
+    press("Space", true);
+    press("Space");
+    expect(state.phase).toBe("paused");
+
+    press(code, false, key);
+    expect(state.phase).toBe("playing");
+    press(code, true, key); // held: must not pause again
+    press("ArrowRight", true);
+    press("Space", true);
+    tick(5);
+    expect(state.phase).toBe("playing");
+    expect(shots()).toBe(0);
+    expect(position[playerId].x).toBe(PLAYER_X);
+
+    press("ArrowRight");
+    tick(5);
+    expect(position[playerId].x).toBeGreaterThan(PLAYER_X);
+  });
+
   it("starts at the player's position, facing as on the last tick", () => {
+    state.player.facingRight = false;
     press("ArrowRight");
     press("Space");
     tick();
@@ -263,11 +450,11 @@ describe("firing", () => {
   it("makes no sound and keeps the pooled id if the image is not loaded", () => {
     const image = gameCtx.projectileSpriteTemplate.image as { complete: boolean };
     image.complete = false;
-    projectilePool.push(99);
+    world.projectilePool.push(99);
     press("Space");
     tick();
     expect(sounds()).toEqual([]);
-    expect(projectilePool).toEqual([99]);
+    expect(world.projectilePool).toEqual([99]);
   });
 
   it.each(["won", "lost"] as const)(
@@ -288,19 +475,26 @@ describe("firing", () => {
       tick(5);
       expect(shots()).toBe(1);
 
-      await restartGame(state, () => {
+      await enterNextLevel(state, () => {
         press("Space", true); // still held while the level loads
-        const id = spawn("PLAYER", PLAYER_X);
-        playerTag[id] = true;
-        velocity[id] = { x: 0, y: 0 };
-        input[id] = { left: false, right: false, up: false, fire: false };
+        const next = new World(3200);
+        spawnPlayer(next);
         press("Space", true);
-        return Promise.resolve();
+        return Promise.resolve(next);
       });
       expect(state.phase).toBe("playing");
       tick(5);
       expect(shots()).toBe(1);
       expect(projectiles()).toBe(0);
+
+      // The handlers now act on the new World.
+      press("ArrowRight");
+      press("Space");
+      expect(state.world.stores.input[0]).toMatchObject({ right: true, fire: true });
+      release("ArrowRight");
+      expect(state.world.stores.input[0].right).toBe(false);
+      tick();
+      expect(projectiles()).toBe(1);
     },
   );
 });
@@ -359,7 +553,7 @@ describe.each([
     expect(y).toBeLessThan(0);
 
     tick(120);
-    expect(position[playerId].y).toBe(WORLD.groundY);
+    expect(position[playerId].y).toBe(0);
   });
 
   it(`keeps the ${animation} animation`, () => {

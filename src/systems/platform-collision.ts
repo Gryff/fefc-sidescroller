@@ -1,35 +1,30 @@
 import { COLLISION_LAYER } from "../config";
-import { entitiesWith } from "../ecs/query";
-import {
-  collider,
-  grounded,
-  position,
-  solid,
-  velocity,
-} from "../ecs/stores";
+import type { World } from "../ecs/world";
 
 // Resolves overlaps between dynamic entities (position+velocity+collider whose
 // mask includes PLATFORM) and solid entities. Pushes dynamic entities out along
 // the shallowest overlap axis, zeroing velocity on that axis. Landing on top of
 // a solid sets `grounded[id] = true`; an entity that walks off has its grounded
 // flag cleared at the top of the system so it naturally falls again.
-export function updatePlatformCollision(): void {
-  const solidIds = entitiesWith("solid", "position", "collider");
+export function updatePlatformCollision(world: World): void {
+  const { collider, grounded, solid } = world.stores;
+  const solidIds = world.query("solid", "position", "collider");
   if (solidIds.length === 0) return;
 
-  const candidates = entitiesWith("position", "velocity", "collider");
+  const candidates = world.query("position", "velocity", "collider");
   for (const id of candidates) {
     if (id in solid) continue;
     if ((collider[id].mask & COLLISION_LAYER.PLATFORM) === 0) continue;
 
     delete grounded[id];
     for (const sId of solidIds) {
-      resolveOverlap(id, sId);
+      resolveOverlap(world, id, sId);
     }
   }
 }
 
-function resolveOverlap(id: number, sId: number): void {
+function resolveOverlap(world: World, id: number, sId: number): void {
+  const { collider, grounded, position, velocity } = world.stores;
   const p = position[id];
   const v = velocity[id];
   const c = collider[id];

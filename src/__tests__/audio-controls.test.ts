@@ -6,6 +6,7 @@ let win: EventTarget;
 let doc: EventTarget & { hidden: boolean };
 let button: EventTarget & { textContent: string };
 let audio: ReturnType<typeof fakeAudio>;
+let paused: boolean;
 
 function fakeAudio(muted: boolean) {
   return {
@@ -22,7 +23,11 @@ function fakeAudio(muted: boolean) {
 
 function setup(muted = false): void {
   audio = fakeAudio(muted);
-  setupAudioControls(audio, button as unknown as HTMLButtonElement);
+  setupAudioControls(
+    audio,
+    button as unknown as HTMLButtonElement,
+    () => paused,
+  );
 }
 
 function send(target: EventTarget, type: string, fields: object = {}): Event {
@@ -32,6 +37,7 @@ function send(target: EventTarget, type: string, fields: object = {}): Event {
 }
 
 beforeEach(() => {
+  paused = false;
   win = new EventTarget();
   doc = Object.assign(new EventTarget(), { hidden: false });
   button = Object.assign(new EventTarget(), { textContent: "" });
@@ -50,6 +56,19 @@ describe("unlocking", () => {
     send(win, type, { key: "a" });
     expect(audio.resume).toHaveBeenCalledTimes(2);
   });
+
+  it.each(["keydown", "touchend", "click"])(
+    "stays quiet on a %s while paused",
+    (type) => {
+      setup();
+      paused = true;
+      send(win, type, { key: "a" });
+      expect(audio.resume).not.toHaveBeenCalled();
+      paused = false;
+      send(win, type, { key: "a" });
+      expect(audio.resume).toHaveBeenCalledTimes(1);
+    },
+  );
 });
 
 describe("page visibility", () => {
@@ -65,6 +84,13 @@ describe("page visibility", () => {
     doc.hidden = false;
     send(doc, "visibilitychange");
     expect(audio.resume).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays quiet when shown again while paused", () => {
+    setup();
+    paused = true;
+    send(doc, "visibilitychange");
+    expect(audio.resume).not.toHaveBeenCalled();
   });
 
   it("suspends at once if the page starts hidden", () => {

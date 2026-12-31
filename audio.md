@@ -19,7 +19,7 @@ Sound effects and looping music, using Web Audio and no dependencies. **Status: 
 | Mute left open | M key, on-screen button, saved choice | Players of web games expect it. |
 | No win, lose, coin, health or jump sounds | Added | Those events now exist, or were missed. |
 
-Out of scope: positional audio, music per level, volume sliders, a pause menu.
+Out of scope: positional audio, music per level, volume sliders.
 
 ## Deviations
 Small additions made during implementation. The text below includes them.
@@ -30,6 +30,8 @@ Small additions made during implementation. The text below includes them.
 - **`createAudio()` runs after every image has loaded, not just before the input setup.** The browser opens about 6 connections per host over HTTP/1.1. With a 10 s delay on the sound files, sounds held all of them and the first frame took 10 s to appear.
 - **The coin and win tunes were replaced.** The coin used the two pitches of the Super Mario coin (B5, E6), and the win jingle began with the "Charge!" fanfare (G C E G, E G). The lose jingle gained a C, the note that makes it minor.
 - **Volumes were rebalanced by measured loudness.** The win jingle was 8 dB louder than the music it replaced, and held shooting was 5 dB louder than the music. These are now 4 dB and 3 dB. See "Loudness".
+
+- **Pause was added later.** The level music starts when the player starts the game, not at boot, and pausing suspends all sound. See `src/screen-actions.ts`.
 
 ## Sounds
 
@@ -43,18 +45,19 @@ Small additions made during implementation. The text below includes them.
 | `land` | the player lands after at least 100 ms in the air | 0.25 |
 | `coin` | coin collected | 0.3 |
 | `health` | health pickup collected | 0.3 |
+| `powerUp` | speed or damage pickup collected | 0.2 |
 
 Music is one channel: starting a track fades out the previous one over 150 ms.
 
 | Track | When | Loops | Volume |
 |---|---|---|---|
-| `level` | boot, and after a successful restart (from the beginning) | yes | 0.4 |
+| `level` | leaving the start screen, and at the start of every level or restart (from the beginning) | yes | 0.4 |
 | `won` | win | no, then silence | 0.4 |
 | `lost` | loss | no, then silence | 0.45 |
 
 - The jingles are tracks, not effects, so an early restart cuts them off instead of playing the level music over them.
 - Restart has no sound of its own; the music starting again is the feedback.
-- If a restart fails, the overlay returns and the music stays off.
+- If a restart or the next level fails to load, the overlay returns and the music stays off.
 
 ## Design
 
@@ -99,7 +102,7 @@ Signal path: source → volume gain → master gain (0 when muted) → `Dynamics
 - **Saved choice:** `localStorage` key `fefc-muted`, `"1"` or `"0"`. Merely reading `window.localStorage` can throw, so wrap both the read and the write. Default is not muted.
 
 ### `src/input/audio-controls.ts`
-`setupAudioControls(audio, button)` registers everything once:
+`setupAudioControls(audio, button, isPaused)` registers everything once. While the game is paused, none of it resumes the sound; `advance()` in `src/screen-actions.ts` does that when the player resumes.
 
 - `keydown`, `touchend` and `click` on `window`, in the capture phase: `audio.resume()`. Never removed.
 - `visibilitychange`: `suspend()` when hidden, `resume()` when visible. Also `suspend()` at startup if the page is already hidden. If the browser refuses, the next gesture resumes.
@@ -107,7 +110,7 @@ Signal path: source → volume gain → master gain (0 when muted) → `Dynamics
 - The button toggles on `pointerdown` (main button only), with `preventDefault()`. A `click` handler fails while another finger holds the joystick: Chromium sends no `click` for a second finger. `preventDefault()` also keeps focus off the button, so Space and Enter cannot press it.
 - The label is `Sound on` or `Sound off`, set at startup and after each toggle.
 
-The button is a DOM element, not drawn on the canvas. That needs no hit testing, works for mouse and touch, and stays available over the win and lose overlay.
+The button is a DOM element, not drawn on the canvas. That needs no hit testing, works for mouse and touch, and stays available over every screen.
 
 The first shot may be silent if that key press is also what unlocks audio: it plays on the next tick, and the context may not be running yet. On touch, sound starts when the first finger lifts, so a player who holds the joystick hears nothing until then. Both are accepted.
 
@@ -116,7 +119,7 @@ After `resolveWorldGround`, `grounded` is reliable: running `updatePhysics`, `up
 - on the first tick after a spawn, because `grounded` starts empty;
 - on a platform after any tick with a zero delta, which includes the first tick of the game.
 
-So count air time instead. `updateLanding(delta)` adds `delta` to the player's `airborne` component while the player is not grounded. Once grounded, it removes the component and returns true if the count had reached 100 ms. In simulated runs this counted every landing and gave no false ones. `resetStores` clears it on restart.
+So count air time instead. `updateLanding(world, delta)` adds `delta` to the player's `airborne` component while the player is not grounded. Once grounded, it removes the component and returns true if the count had reached 100 ms. In simulated runs this counted every landing and gave no false ones. A restart starts with a new `World`, so nothing carries over.
 
 ### Clipping
 Measured in Chromium with `OfflineAudioContext`, using the volumes above:
@@ -146,10 +149,10 @@ Volumes were balanced by measurement, not by ear.
 
 ## Changes by file
 
-- **`scripts/generate-audio.mjs`**, **`public/audio/*.wav`** (new): `shoot`, `enemy-hit`, `boss-hit`, `player-hurt`, `jump`, `land`, `coin`, `health`, `win`, `lose`, `level-1`.
+- **`scripts/generate-audio.mjs`**, **`public/audio/*.wav`** (new): `shoot`, `enemy-hit`, `boss-hit`, `player-hurt`, `jump`, `land`, `coin`, `health`, `power-up`, `win`, `lose`, `level-1`.
 - **`src/audio.ts`**, **`src/input/audio-controls.ts`** (new): as above.
-- **`src/systems/landing.ts`** (new): `updateLanding(delta: number): boolean`.
-- **`src/components/components.ts`**, **`src/ecs/stores.ts`**: the `airborne` store, `{ ms }` per entity.
+- **`src/systems/landing.ts`** (new): `updateLanding(world: World, delta: number): boolean`.
+- **`src/components/components.ts`**, **`src/ecs/world.ts`**: the `airborne` store, `{ ms }` per entity.
 - **`src/types.ts`**: `audio: GameAudio` in `GameContext`.
 - **`src/config.ts`**: `LANDING = { minAirMs: 100 }`.
 - **`src/systems/physics.ts`**: `updatePhysics` returns `{ playerJumped: boolean }`.
@@ -159,8 +162,8 @@ Volumes were balanced by measurement, not by ear.
 - **`src/systems/firing.ts`**: turn `input.fire` into a projectile and a `shot` event. The input handlers only set `input.fire`.
 - **`src/game-loop.ts`**: play the sounds of the tick's events in one place, each at most once per tick, and call `audio.playMusic(outcome)` next to `endGame` (track names match the outcomes). `updateMovement` in `src/systems/movement.ts` calls `updateLanding` after `resolveWorldGround`.
 - **`src/main.ts`**:
-  - Call `loadAssets()`, then `createAudio()`, `playMusic("level")` and `setupAudioControls`, then set up the input. By then every image has loaded, so slow sounds cannot hold it up.
-  - `onRestart` calls `playMusic("level")` after `restartGame` resolves, only if `state.phase === "playing"`.
+  - Call `loadAssets()`, then `createAudio()` and `setupAudioControls`, then set up the input. By then every image has loaded, so slow sounds cannot hold it up.
+- **`src/screen-actions.ts`**: `playMusic("level")` on start, and after `enterNextLevel` resolves if `state.phase === "playing"`. `suspend()` on pause and `resume()` on resuming.
 - **`index.html`**: `<button id="soundButton" type="button" tabindex="-1">`, fixed at the top right, at least 44 px high, with `touch-action: manipulation`.
 
 ## Tests (vitest, no DOM)
@@ -176,7 +179,7 @@ Stub `AudioContext`, `fetch` and `localStorage` with `vi.stubGlobal`.
 - A rejected `resume()` causes no unhandled rejection, and a later call tries again.
 - Mute: starts from the saved value, sets the master gain, saves; works when `localStorage` throws.
 
-`audio-controls.test.ts`: with fake targets, M toggles once and ignores repeats and Ctrl/Cmd/Alt; a second gesture still resumes after a failed first one; hiding suspends and showing resumes; starting hidden suspends; the button ignores a right click.
+`audio-controls.test.ts`: with fake targets, M toggles once and ignores repeats and Ctrl/Cmd/Alt; a second gesture still resumes after a failed first one; hiding suspends and showing resumes; starting hidden suspends; nothing resumes while paused; the button ignores a right click.
 
 `landing.test.ts`: silent on spawn, while standing, and after a one-tick gap; true once after a real fall, on the floor and on a platform.
 
@@ -196,13 +199,13 @@ Launch Chromium with `--autoplay-policy=document-user-activation-required`. Play
 3. The boss fight mix in "Clipping", through the compressor, stays below 1.
 
 **In the game**
-4. Before any gesture the context is suspended and the game plays normally. One key press starts the music. On touch, lifting the finger starts it.
+4. Before any gesture the context is suspended. The key press that starts the game starts the music. On touch, lifting the finger from START does.
 5. Each event in the tables plays its sound once. Record `AudioBufferSourceNode.start` calls and compare them with the game events.
 6. Holding Space for 3 s plays at most 13 `shoot` sounds a second, and the output stays below 1.
 7. Standing still for 10 s, on the floor and on a platform, plays no `land`.
 8. Win and lose: level music stops and the jingle plays once. Restart during the jingle: only level music remains. Five restarts leave one looping source.
 9. Mute with M and with the button: output falls to 0. Check during play, on the overlay, after a reload, and with another finger on the joystick. Space still fires afterwards and does not toggle mute.
-10. Hidden tab: the context suspends. Visible again: the music continues. Playwright always reports pages as visible; use headed Chromium and raw CDP to switch tabs.
+10. Hidden tab during play: the game pauses and the context suspends. Visible again: both stay so until the player resumes. On the other screens, the sound continues once visible. Playwright always reports pages as visible; use headed Chromium and raw CDP to switch tabs.
 11. Block `/audio/*`; delay it by 10 s; remove `AudioContext`; make `localStorage` throw. Each time the game starts as fast as usual and can be played, with no uncaught errors. Delay the files in a real server: a delay added with Playwright's `route` leaves the browser's connections free and hides the problem.
 12. The button does not cover the score, RESTART or the touch controls at 320x568 and 568x320.
 

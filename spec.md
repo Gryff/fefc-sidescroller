@@ -2,18 +2,19 @@ fefc-sidescroller/spec.md
 # FEFC Sidescroller Spec
 
 ## Overview
-A simple sidescroller game rendered on an HTML canvas. The player runs, jumps and shoots through a scrolling level of platforms, walkers, spikes and pickups, and wins by killing the boss at the end.
+A simple sidescroller game rendered on an HTML canvas. The player runs, jumps and shoots through two scrolling levels of platforms, walkers, spikes and pickups. Killing the boss at the end of a level clears it, and clearing the last one wins the game.
 
 ---
 
 ## Features
 
 ### Done ✅
-- ✅ Canvas Rendering: All game visuals are drawn to an HTML canvas, sized to the window.
+- ✅ Canvas Rendering: All game visuals are drawn to an HTML canvas, sized to the window at the screen's full pixel density. Sprites are drawn without smoothing, so their pixels stay crisp; the background and joystick are smoothed.
+- ✅ Resize & Rotation: The game keeps its place when the window changes size, as world y is relative to the ground and only drawing knows the window height (`rendering/view.ts`). In a window under 510 px high, the level is drawn smaller so that jumps stay on screen; the score, controls and overlay keep their size.
 - ✅ Background Scrolling: A camera follows the player through the level, with a dead zone in which the player moves freely. The background image pans with the camera.
 - ✅ Player Sprite:
   - Layered asset-pack sprite sheets (skin, hair, clothing).
-  - Sprite is mirrored to face the direction of movement.
+  - Sprite is mirrored to face the direction of movement. Each level starts facing right.
 - ✅ Player Movement:
   - Arrow keys and WASD supported for left/right movement and jumping.
   - Player position is constrained to the level bounds.
@@ -22,23 +23,24 @@ A simple sidescroller game rendered on an HTML canvas. The player runs, jumps an
   - Gravity pulls the player down, with ground collision detection.
 - ✅ Asset Loading: Game waits for all images to load before starting. Sounds load in the background and never delay the game.
 - ✅ Framerate-independent game loop: Delta time is normalised to 60fps (dt=1.0 at 60fps). All movement, physics, and projectile systems scale by dt so behaviour is consistent at any refresh rate. Delta is capped at 100ms to prevent large position jumps after tab backgrounding.
-- ✅ Touch/Mobile Controls: On-screen joystick and fire button. Touch areas match the drawn controls, only new touches fire, and releasing the joystick stops the player.
+- ✅ Touch/Mobile Controls: On-screen joystick and fire button. Touch areas match the drawn controls, the level is drawn over them so they never hide the player, the joystick steers from the first touch without a slide, only new touches fire, and releasing the joystick stops the player.
 - ✅ Player Animation: Idle, walk, jump, fall, attack and death animations from sprite sheets.
 - ✅ Collision Detection: Collisions with platforms, obstacles, and other entities.
 - ✅ Health & Damage: Walkers, the boss and spikes hurt the player on contact, followed by 1 second of invulnerability (i-frames) with a blinking sprite. Projectiles hurt walkers and the boss. Health bars float above the player, walkers and the boss.
 - ✅ Obstacles: Floor spikes. They damage the player only, and projectiles and walkers pass through them.
-- ✅ Pickups: Coins add to the score, health pickups restore health up to the maximum. Both use the donut sprite for now.
-- ✅ Win, Lose & Restart: Killing the boss wins, running out of health loses. An overlay shows the outcome and score. Restart with Enter, or the RESTART button on touch devices. See `meta/plans/game-states.md`.
+- ✅ Pickups: Coins add to the score, health pickups restore health up to the maximum. Coins are donuts; the others are round badges with a symbol, drawn as shapes (`rendering/power-ups.ts`).
+- ✅ Power-ups: Speed (blue, arrowheads) makes the player run 1.4 times as fast; damage (orange, burst) makes shots take 2 health and glow. Each lasts the seconds given in the level file, and taking another starts the time again. Active ones show under the score with a bar for the time left, which flashes near the end. Speed never ends in mid-air, so a jump always goes as far as it was going to. The time stands still while paused, and nothing carries over to a restart or the next level.
+- ✅ Start Screen & Pause: The game opens on a screen with its title and controls (keys, plus touch hints on touch devices). Start with Enter, Space or the START button. Pause with P, Escape or the on-screen button; leaving the tab or window also pauses. Resume with P, Escape, Enter or the RESUME button. While paused, the level and its timers stand still and the sound is suspended. Whatever was held must be pressed again. On-screen buttons work by touch and mouse (`input/screen-buttons.ts`). Screens are listed in `rendering/overlay.ts`, and what they do is in `screen-actions.ts`.
+- ✅ Win, Lose & Restart: Killing the boss wins, running out of health loses. An overlay shows the outcome and score. Leave it with Enter or its button.
+- ✅ Levels: `LEVELS` in `config.ts` lists them in order. A win leads to the next level with the score kept, and after the last one to level 1 with a score of 0. A loss repeats the level with the score it was entered with. Health is full at every level start. The old level stays on screen until the new one is ready, so a load that fails says so and can be tried again. If the game cannot load at all, the page shows a TRY AGAIN button.
+- ✅ Level 1 is flat ground with single platforms and spikes. Level 2 crosses long spike beds on platforms, with floating walkers in the gaps, then walled pits, and ends with a boss on a pedestal behind a floating guard.
 - ✅ Sound Effects & Music: Looping level music, win and lose jingles, and effects for shooting, hits, jumping, landing and pickups. Mute with M or the on-screen button; the choice is saved. See `audio.md`.
+- ✅ Best Score: The highest score at the end of any level, won or lost, is saved in `localStorage` (`best-score.ts`). The start screen shows it top left, and the end screens next to the score, or as "New best score" when it is beaten. Only a best score from before the current run, which starts with level 1, can be beaten, so a first run claims no record. Junk in storage counts as no best score, and with storage blocked it lasts until the page closes.
 
 ### In Progress 🚧
-- 🚧 Level Design: JSON-driven level loader spawns platforms, walkers, obstacles, pickups (coins/health), and the boss from `public/levels/level-1.json`. Still pending: more levels, and a background per level (the image is hardcoded in `assets.ts`).
-- 🚧 Score & Progression: Coin/health pickups and a live score HUD are in. Still pending: persistence, high scores, and progress across levels.
-- 🚧 Game States: Win, lose and restart are in. Still pending: menus and pause.
+- 🚧 Level Design: JSON-driven level loader spawns platforms, walkers, obstacles, pickups, and the boss from the files in `public/levels`. A malformed file is rejected with an error naming the bad field. Still pending: a background per level (the image is hardcoded in `assets.ts`).
 
 ### Not Done 🙅‍♂️
-- 🙅‍♂️ Power-ups: Speed and damage pickups with a time limit, as proposed in `level-design-research.md`.
-- 🙅‍♂️ Resize Repositioning: Recompute entity positions on window resize or rotation so sprites stay at correct ground level and within canvas bounds. `WORLD.groundY` is set once at page load, so restarting does not help.
 - 🙅‍♂️ Performance Optimization: Optimize rendering and asset management for smooth gameplay.
 
 ---
@@ -48,36 +50,27 @@ A simple sidescroller game rendered on an HTML canvas. The player runs, jumps an
 - Simple, readable codebase for rapid prototyping.
 - Responsive controls and smooth scrolling.
 - Easy to extend with new features and assets.
+- No game state in modules: a `World` (`ecs/world.ts`) owns one level's component stores, entity ids, projectile pool and width, and systems take it as an argument. `GameState.world` is the current one; restarting or changing level replaces it.
 
 ---
 
 ## To Fix
 
-### Medium Priority (level design)
-- **First spike in level 1 is almost impossible to jump**: the platform at x 850 starts just after the spike at x 720, so a slightly early jump hits the platform's side and drops the player onto the spike. When running at it, only 1 of 7 start points 3 px apart cleared it, and four jumps from the first platform all failed. The other two spikes are fine. Likely fix: move it to x 680 in `public/levels/level-1.json`, which cleared 3 of 6 start points 6 px apart (tried in the browser only). See `.claude/skills/playtest/SKILL.md` for how to measure it.
-
-### Medium Priority (architecture)
-- **Global stores limit testability**: ECS stores are module-level singletons. Systems import them directly, making unit tests dependent on shared mutable state. The short-term `resetStores()` utility in `ecs/stores.ts` is in place, used by tests in `beforeEach` and by `restartGame`. The long-term fix — still pending — is a `World` class that owns all stores and the entity counter, with systems accepting a `World` argument. Tests would construct a fresh `World` per test and `entitiesWith` would become `world.query(...)`.
-- **`validateLevel` validates rather than parses**: it checks a handful of fields then casts via `asserts data is LevelData`, but the runtime checks don't match the type — `playerSpawn.x/y` are unchecked, `entities` is not verified to be an array, individual entity fields are unverified, and unknown `type` values pass through silently to blow up later in `spawnLevel`. A proper parser would construct `LevelData` field-by-field and reject anything malformed at the boundary.
-- **Level loader y-coordinates are resolved too late**: `loadLevel` returns `LevelData` where `entity.y` is still a ground-relative JSON offset. The conversion (`WORLD.groundY + entity.y`) happens inside `spawnLevel`, so the `LevelData` type cannot distinguish unresolved offsets from world positions. Every spawn helper must remember to apply the offset manually — a future entity type could easily skip it. The fix is to resolve positions inside the parser and return a `ParsedLevel` type with world-absolute coordinates, keeping the ground-relative convention entirely inside `loadLevel`.
+### Medium Priority (visuals)
+- **Characters look sunk into platforms**: someone standing on a platform is drawn with their feet about 32 px below its top. Sprites are drawn with the feet 64 px below the entity's position, which matches the visible floor, but the player's and walkers' colliders end 32 px and 20 px below it, and platforms stop the collider.
+- **Coins and shots look the same**: both use `donut.png`, so shots fired near coins are hard to tell from them. Only shots with the damage power-up stand out.
 
 ### Low Priority (flexibility)
 - **`PatrolAI.direction` is cardinal-only**: the `Direction` union (`"left" | "right" | "up" | "down"`) is readable but locks patrol to 4 directions. If diagonal or arbitrary-angle patrol is ever needed, switch to a unit vector `{ x: number, y: number }` — loses some readability at the JSON boundary but generalises cleanly.
-- **Vertical walkers still get gravity**: the level format accepts `"up"` and `"down"` patrols, but `createWalker` does not add the `flying` tag that turns gravity off. No level uses them yet.
 
 ### Low Priority (animation)
 - **Sprite animation doesn't catch up after lag spikes**: `updateSpriteAnimation` subtracts one `frameDuration` per tick, so a large delta only advances one frame. The animation temporarily slows down instead of skipping ahead. Cosmetic-only impact.
 
-### Low Priority (rendering)
-- **Sprites are drawn smoothed**: `createCanvas` turns image smoothing off, but setting the canvas size resets it. Set it again after every resize.
-
 ### Low Priority (gameplay)
-- **Controls are not shown to the player**: nothing on screen mentions the movement keys, Space or M.
-- **Health pickup on the tick the player dies** would refill the bar behind "GAME OVER". Cannot happen in level 1, where the only health pickup is far from anything harmful.
+- **Health pickup on the tick the player dies** would refill the bar behind "GAME OVER". Not possible in the current levels, where health pickups are out of reach of walkers and spikes.
 
 ### Low Priority (code quality)
 - **`applyJoystickInput` in wrong module**: `input/touch.ts` contains both one-time setup (`setupTouchInput`) and per-frame logic (`applyJoystickInput`). The per-frame function belongs closer to the game loop, not in the setup module.
-- **Unsafe DOM casts in `canvas.ts`**: `getElementById` and `getContext("2d")` are cast with `as` and no null check — throws at runtime with no useful error if the element is missing.
 - **`BACKGROUND.sourceWidthDivisor`** is an implementation detail, not an intent. Rename to something like `BACKGROUND_STRIP_COUNT`.
 
 ---

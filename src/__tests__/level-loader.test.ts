@@ -1,29 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   COLLISION_LAYER,
   COLLISION_MASK,
   PICKUP_VISUAL,
   SPIKES,
-  WORLD,
-  setWorld,
 } from "../config";
-import {
-  bossTag,
-  collider,
-  damage,
-  enemyTag,
-  health,
-  obstacleTag,
-  patrolAI,
-  pickup,
-  pickupTag,
-  playerTag,
-  position,
-  resetStores,
-  solid,
-  velocity,
-} from "../ecs/stores";
-import { loadLevel, spawnLevel, validateLevel } from "../level/level-loader";
+import { loadLevel, spawnLevel } from "../level/level-loader";
 import type { LevelData } from "../level/level-schema";
 
 vi.mock("../components/components", () => ({
@@ -46,8 +28,6 @@ vi.mock("../components/components", () => ({
   }),
 }));
 
-const groundY = WORLD.groundY;
-
 function makeFixture(overrides: Partial<LevelData> = {}): LevelData {
   return {
     name: "Test Level",
@@ -59,11 +39,6 @@ function makeFixture(overrides: Partial<LevelData> = {}): LevelData {
 }
 
 describe("spawnLevel", () => {
-  beforeEach(() => {
-    resetStores();
-    setWorld({ width: 3200 });
-  });
-
   it("spawns platforms at correct world positions", async () => {
     const data = makeFixture({
       entities: [
@@ -72,14 +47,14 @@ describe("spawnLevel", () => {
       ],
     });
 
-    await spawnLevel(data);
+    const { collider, position, solid } = (await spawnLevel(data)).stores;
 
     const platformIds = Object.keys(solid).map(Number);
     expect(platformIds).toHaveLength(2);
 
     const positions = platformIds.map((id) => position[id]);
-    expect(positions).toContainEqual({ x: 500, y: groundY - 70 });
-    expect(positions).toContainEqual({ x: 900, y: groundY - 50 });
+    expect(positions).toContainEqual({ x: 500, y: -70 });
+    expect(positions).toContainEqual({ x: 900, y: -50 });
 
     const colliders = platformIds.map((id) => collider[id]);
     expect(colliders).toContainEqual(
@@ -107,11 +82,11 @@ describe("spawnLevel", () => {
       ],
     });
 
-    await spawnLevel(data);
+    const { bossTag, damage, enemyTag, health, position } = (await spawnLevel(data)).stores;
 
     const bossId = Number(Object.keys(enemyTag)[0]);
     expect(health[bossId]).toEqual({ current: 8, max: 8 });
-    expect(position[bossId]).toEqual({ x: 4000, y: groundY - 20 });
+    expect(position[bossId]).toEqual({ x: 4000, y: -20 });
     expect(damage[bossId]).toEqual({ amount: 1 });
     expect(bossTag[bossId]).toBe(true);
   });
@@ -131,23 +106,49 @@ describe("spawnLevel", () => {
       ],
     });
 
-    await spawnLevel(data);
+    const { bossTag, collider, damage, enemyTag, health, patrolAI, position, velocity } = (await spawnLevel(data)).stores;
 
     const walkerId = Number(Object.keys(enemyTag)[0]);
-    expect(position[walkerId]).toEqual({ x: 1200, y: groundY });
+    expect(position[walkerId]).toEqual({ x: 1200, y: 0 });
     expect(velocity[walkerId]).toEqual({ x: 0, y: 0 });
     expect(bossTag[walkerId]).toBeUndefined();
     expect(health[walkerId]).toEqual({ current: 2, max: 2 });
     expect(damage[walkerId]).toEqual({ amount: 1 });
     expect(patrolAI[walkerId]).toEqual({
       originX: 1200,
-      originY: groundY,
+      originY: 0,
       range: 120,
       speed: 1.5,
       direction: "right",
     });
     expect(collider[walkerId].layer).toBe(COLLISION_LAYER.ENEMY);
     expect(collider[walkerId].mask).toBe(COLLISION_MASK.ENEMY);
+  });
+
+  it.each([
+    ["up", true],
+    ["down", true],
+    ["left", undefined],
+    ["right", undefined],
+  ] as const)("sets flying on a walker patrolling %s: %s", async (direction, expected) => {
+    const data = makeFixture({
+      entities: [
+        {
+          type: "enemy",
+          subtype: "walker",
+          x: 1200,
+          y: -150,
+          health: 2,
+          damage: 1,
+          patrol: { range: 60, speed: 1.5, direction },
+        },
+      ],
+    });
+
+    const { enemyTag, flying } = (await spawnLevel(data)).stores;
+
+    const walkerId = Number(Object.keys(enemyTag)[0]);
+    expect(flying[walkerId]).toBe(expected);
   });
 
   it("spawns spikes with obstacle tag, damage, and obstacle-layer collider", async () => {
@@ -157,18 +158,18 @@ describe("spawnLevel", () => {
       ],
     });
 
-    await spawnLevel(data);
+    const { collider, damage, health, obstacleTag, position, solid } = (await spawnLevel(data)).stores;
 
     const spikeId = Number(Object.keys(obstacleTag)[0]);
     expect(obstacleTag[spikeId]).toBe(true);
     expect(damage[spikeId]).toEqual({ amount: 1 });
     expect(collider[spikeId].layer).toBe(COLLISION_LAYER.OBSTACLE);
     expect(collider[spikeId].mask).toBe(COLLISION_MASK.OBSTACLE);
-    // Sprite bottom rests on the visible floor line (groundY + floorOffset):
+    // Sprite bottom rests on the visible floor line (floorOffset below the ground):
     // center is half the scaled height above it.
     expect(position[spikeId]).toEqual({
       x: 720,
-      y: groundY + SPIKES.floorOffset - (SPIKES.frameHeight * SPIKES.scale) / 2,
+      y: SPIKES.floorOffset - (SPIKES.frameHeight * SPIKES.scale) / 2,
     });
     expect(health[spikeId]).toBeUndefined();
     expect(solid[spikeId]).toBeUndefined();
@@ -181,14 +182,13 @@ describe("spawnLevel", () => {
       ],
     });
 
-    await spawnLevel(data);
+    const { obstacleTag, position } = (await spawnLevel(data)).stores;
 
     const spikeId = Number(Object.keys(obstacleTag)[0]);
     expect(position[spikeId]).toEqual({
       x: 500,
       y:
-        groundY -
-        82 +
+        -82 +
         SPIKES.floorOffset -
         (SPIKES.frameHeight * SPIKES.scale) / 2,
     });
@@ -201,7 +201,7 @@ describe("spawnLevel", () => {
       ],
     });
 
-    await spawnLevel(data);
+    const { collider, health, pickup, pickupTag, position, solid } = (await spawnLevel(data)).stores;
 
     const pickupId = Number(Object.keys(pickupTag)[0]);
     expect(pickupTag[pickupId]).toBe(true);
@@ -211,8 +211,7 @@ describe("spawnLevel", () => {
     expect(position[pickupId]).toEqual({
       x: 500,
       y:
-        groundY -
-        120 +
+        -120 +
         PICKUP_VISUAL.floorOffset -
         (PICKUP_VISUAL.frameHeight * PICKUP_VISUAL.scale) / 2,
     });
@@ -228,81 +227,26 @@ describe("spawnLevel", () => {
       ],
     });
 
-    await spawnLevel(data);
+    const { pickup, pickupTag } = (await spawnLevel(data)).stores;
 
     const pickupId = Number(Object.keys(pickupTag)[0]);
     expect(pickup[pickupId]).toEqual({ kind: "health", value: 2 });
   });
 
-  it("throws a descriptive error for unknown pickup subtype", async () => {
-    const data = makeFixture({
-      entities: [
-        {
-          type: "pickup",
-          subtype: "mushroom",
-        } as unknown as LevelData["entities"][number],
-      ],
-    });
-
-    await expect(spawnLevel(data)).rejects.toThrow(
-      "Unknown pickup subtype: 'mushroom'",
-    );
-  });
-
-  it("throws a descriptive error for unknown obstacle subtype", async () => {
-    const data = makeFixture({
-      entities: [
-        {
-          type: "obstacle",
-          subtype: "firepit",
-        } as unknown as LevelData["entities"][number],
-      ],
-    });
-
-    await expect(spawnLevel(data)).rejects.toThrow(
-      "Unknown obstacle subtype: 'firepit'",
-    );
-  });
-
-  it("throws a descriptive error for unknown enemy subtype", async () => {
-    const data = makeFixture({
-      entities: [
-        {
-          type: "enemy",
-          subtype: "flyer",
-        } as unknown as LevelData["entities"][number],
-      ],
-    });
-
-    await expect(spawnLevel(data)).rejects.toThrow(
-      "Unknown enemy subtype: 'flyer'",
-    );
-  });
-
   it("spawns player at resolved world position and sets playerTag", async () => {
     const data = makeFixture({ playerSpawn: { x: 200, y: -10 } });
 
-    await spawnLevel(data);
+    const { playerTag, position } = (await spawnLevel(data)).stores;
 
     const playerId = Number(Object.keys(playerTag)[0]);
-    expect(position[playerId]).toEqual({ x: 200, y: groundY - 10 });
+    expect(position[playerId]).toEqual({ x: 200, y: -10 });
     expect(playerTag[playerId]).toBe(true);
   });
 
-  it("applies world width via setWorld before spawning", async () => {
+  it("gives the World the width from the level", async () => {
     const data = makeFixture({ world: { width: 7500 } });
 
-    await spawnLevel(data);
-
-    expect(WORLD.width).toBe(7500);
-  });
-
-  it("throws a descriptive error for unknown entity type", async () => {
-    const data = makeFixture({
-      entities: [{ type: "turret" } as unknown as LevelData["entities"][number]],
-    });
-
-    await expect(spawnLevel(data)).rejects.toThrow("Unknown entity type: 'turret'");
+    expect((await spawnLevel(data)).width).toBe(7500);
   });
 
   it("gives platforms the PLATFORM collision layer and boss the ENEMY layer", async () => {
@@ -323,7 +267,7 @@ describe("spawnLevel", () => {
       ],
     });
 
-    await spawnLevel(data);
+    const { collider, enemyTag, solid } = (await spawnLevel(data)).stores;
 
     const platformId = Number(Object.keys(solid)[0]);
     expect(collider[platformId].layer).toBe(COLLISION_LAYER.PLATFORM);
@@ -335,58 +279,52 @@ describe("spawnLevel", () => {
   });
 });
 
-describe("validateLevel", () => {
-  it("throws when data is not an object", () => {
-    expect(() => validateLevel(null)).toThrow("Level data must be an object");
-    expect(() => validateLevel("string")).toThrow("Level data must be an object");
-  });
-
-  it("throws when world is missing", () => {
-    expect(() => validateLevel({ playerSpawn: { x: 0, y: 0 } })).toThrow(
-      "Level data missing required field: 'world'",
-    );
-  });
-
-  it("throws when world.width is missing", () => {
-    expect(() => validateLevel({ world: {}, playerSpawn: { x: 0, y: 0 } })).toThrow(
-      "Level data missing required field: 'world.width'",
-    );
-  });
-
-  it("throws when playerSpawn is missing", () => {
-    expect(() => validateLevel({ world: { width: 3200 } })).toThrow(
-      "Level data missing required field: 'playerSpawn'",
-    );
-  });
-
-  it("does not throw for valid data", () => {
-    expect(() =>
-      validateLevel({
-        name: "Test",
-        world: { width: 3200 },
-        playerSpawn: { x: 0, y: 0 },
-        entities: [],
-      }),
-    ).not.toThrow();
-  });
-});
-
 describe("loadLevel", () => {
-  it("fetches, parses, and validates the level file", async () => {
-    const mockData: LevelData = {
-      name: "Fetched Level",
-      world: { width: 4000 },
-      playerSpawn: { x: 50, y: 0 },
-      entities: [],
-    };
+  const level: LevelData = {
+    name: "Fetched Level",
+    world: { width: 4000 },
+    playerSpawn: { x: 50, y: 0 },
+    entities: [],
+  };
 
-    const mockFetch = vi.fn().mockResolvedValue({
-      json: vi.fn().mockResolvedValue(mockData),
-    });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function stubFetch(response: Response) {
+    const mockFetch = vi.fn().mockResolvedValue(response);
     vi.stubGlobal("fetch", mockFetch);
+    return mockFetch;
+  }
 
-    const result = await loadLevel("/levels/test.json");
-    expect(result).toEqual(mockData);
+  it("fetches and parses the level file", async () => {
+    const mockFetch = stubFetch(Response.json(level));
+
+    expect(await loadLevel("/levels/test.json")).toEqual(level);
     expect(mockFetch).toHaveBeenCalledWith("/levels/test.json");
+  });
+
+  it("names the file and the bad field", async () => {
+    stubFetch(Response.json({ ...level, world: { width: 0 } }));
+
+    await expect(loadLevel("/levels/test.json")).rejects.toThrow(
+      "Invalid level /levels/test.json: world.width must be a finite number above 0, got 0",
+    );
+  });
+
+  it("names a file that is not JSON", async () => {
+    stubFetch(new Response("<!doctype html>"));
+
+    await expect(loadLevel("/levels/test.json")).rejects.toThrow(
+      "Invalid level /levels/test.json: ",
+    );
+  });
+
+  it("names a file that is missing", async () => {
+    stubFetch(new Response("", { status: 404 }));
+
+    await expect(loadLevel("/levels/test.json")).rejects.toThrow(
+      "Cannot load /levels/test.json: HTTP 404",
+    );
   });
 });

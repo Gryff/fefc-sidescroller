@@ -4,34 +4,35 @@ import {
   COLLISION_LAYER,
   COLLISION_MASK,
   LANDING,
-  WORLD,
 } from "../config";
-import {
-  airborne,
-  collider,
-  createEntity,
-  input,
-  playerTag,
-  position,
-  resetStores,
-  solid,
-  velocity,
-} from "../ecs/stores";
+import { World } from "../ecs/world";
+import { createGameState, endGame, enterNextLevel } from "../game-state";
 import { updateLanding } from "../systems/landing";
 import { updateMovement } from "../systems/movement";
 
+let world = new World(3200);
+let {
+  airborne,
+  collider,
+  input,
+  playerTag,
+  position,
+  solid,
+  velocity,
+} = world.stores;
+
 const FRAME_MS = 1000 / 60;
-const PLATFORM_Y = WORLD.groundY - 300;
+const PLATFORM_Y = -300;
 const PLATFORM_HEIGHT = 24;
 const { height, offsetY } = COLLIDER_SIZE.PLAYER;
 // Player position.y when standing on each surface.
-const ON_FLOOR = WORLD.groundY;
+const ON_FLOOR = 0;
 const ON_PLATFORM = PLATFORM_Y - PLATFORM_HEIGHT / 2 - height / 2 - offsetY;
 
 let playerId: number;
 
 function tick(delta = FRAME_MS): boolean {
-  return updateMovement(delta).some((e) => e.type === "land");
+  return updateMovement(world, delta).some((e) => e.type === "land");
 }
 
 function countLandings(ticks: number): number {
@@ -41,9 +42,18 @@ function countLandings(ticks: number): number {
 }
 
 beforeEach(() => {
-  resetStores();
+  world = new World(3200);
+  ({
+    airborne,
+    collider,
+    input,
+    playerTag,
+    position,
+    solid,
+    velocity,
+  } = world.stores);
 
-  const platformId = createEntity();
+  const platformId = world.createEntity();
   solid[platformId] = true;
   position[platformId] = { x: 0, y: PLATFORM_Y };
   collider[platformId] = {
@@ -55,7 +65,7 @@ beforeEach(() => {
     mask: COLLISION_MASK.PLATFORM,
   };
 
-  playerId = createEntity();
+  playerId = world.createEntity();
   playerTag[playerId] = true;
   velocity[playerId] = { x: 0, y: 0 };
   input[playerId] = { left: false, right: false, up: false, fire: false };
@@ -112,17 +122,19 @@ describe("updateLanding air time", () => {
     expect(airborne).toEqual({});
   });
 
-  it("is cleared by a restart in mid-air", () => {
+  it("is cleared by a restart in mid-air", async () => {
     position[playerId] = { x: 1000, y: ON_FLOOR - 300 };
     countLandings(10);
     expect(airborne[playerId].ms).toBeGreaterThan(LANDING.minAirMs);
-    resetStores();
-    expect(airborne).toEqual({});
+    const state = createGameState(world);
+    endGame(state, "lost");
+    await enterNextLevel(state, () => Promise.resolve(new World(3200)));
+    expect(state.world.stores.airborne).toEqual({});
   });
 
   it("does nothing without a player", () => {
-    resetStores();
-    expect(updateLanding(FRAME_MS)).toBe(false);
-    expect(airborne).toEqual({});
+    world = new World(3200);
+    expect(updateLanding(world, FRAME_MS)).toBe(false);
+    expect(world.stores.airborne).toEqual({});
   });
 });

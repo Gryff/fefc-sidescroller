@@ -27,6 +27,8 @@ export function soundFor(event: GameEvent): SfxName {
     case "hit":
       return HIT_SOUND[event.target];
     case "pickup":
-      return event.kind;
+      return event.kind === "speed" || event.kind === "damage"
+        ? "powerUp"
+        : event.kind;
   }
 }
