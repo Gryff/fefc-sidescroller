@@ -56,6 +56,10 @@ A simple sidescroller game rendered on an HTML canvas. The player runs, jumps an
 
 ## To Fix
 
+### Medium Priority (visuals)
+- **Characters look sunk into platforms**: someone standing on a platform is drawn with their feet about 32 px below its top. Sprites are drawn with the feet 64 px below the entity's position, which matches the visible floor, but the player's and walkers' colliders end 32 px and 20 px below it, and platforms stop the collider.
+- **Coins and shots look the same**: both use `donut.png`, so shots fired near coins are hard to tell from them. Only shots with the damage power-up stand out.
+
 ### Low Priority (flexibility)
 - **`PatrolAI.direction` is cardinal-only**: the `Direction` union (`"left" | "right" | "up" | "down"`) is readable but locks patrol to 4 directions. If diagonal or arbitrary-angle patrol is ever needed, switch to a unit vector `{ x: number, y: number }` — loses some readability at the JSON boundary but generalises cleanly.
 
