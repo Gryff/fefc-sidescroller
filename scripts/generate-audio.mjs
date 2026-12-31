@@ -129,6 +129,10 @@ const FILES = {
     { at: 0.07, length: 0.23, from: midi(91), wave: "soft" },
   ]),
   health: sound(0.45, [60, 64, 67, 72].map((n, i) => ({ at: i * 0.08, length: 0.2, from: midi(n + 12), wave: "triangle", decay: 3 }))),
+  "power-up": sound(0.4, [
+    { length: 0.4, from: 220, to: 880, wave: "soft", decay: 1 },
+    { length: 0.4, from: 330, to: 1320, wave: "triangle", gain: 0.5, decay: 1 },
+  ]),
   win: sound(1.9, jingle([72, 76, 74, 77, 76, 79, 84], 0.13, 1.1)),
   lose: sound(1.9, jingle([69, 68, 64, 60, 57], 0.22, 1)),
   "level-1": music(),

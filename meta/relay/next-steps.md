@@ -30,7 +30,7 @@ Make the game fair, playable on a phone, and more than one level long. Working o
 | 5 | `World` class | done |
 | 6 | Start menu, pause, controls shown | done |
 | 7 | Level progression and level 2 | done |
-| 8 | Speed and damage power-ups | todo |
+| 8 | Speed and damage power-ups | done |
 | 9 | Saved high score | todo |
 | 10 | Independent review and full playtest | todo |
 
@@ -74,6 +74,8 @@ Fresh eyes on the whole diff against `origin/main`, then a full browser playtest
 - The coins at x 850 and x 1600 can in practice only be taken by turning back, as each floats over a platform just after a spike (leg 1 log).
 - The background strip has visible seams where its three pictures meet (seen in leg 2, not new).
 - A patrolling walker pushed against a platform never turns round, and a vertical one whose range passes y 0 sinks into the ground. Neither is rejected when a level loads (leg 4, found by reading the code).
+
+- Level 2: a boosted player who climbs back onto the wall at x 2660 and jumps off its right half lands on the pit spike. Optional and backwards, so left (leg 8).
 
 ## Leg log
 
@@ -172,3 +174,27 @@ Fresh eyes on the whole diff against `origin/main`, then a full browser playtest
 - **Last eight bot runs of level 2:** all won; three took one or two hits, each from dropping off a pit wall onto a walker that was close. A player can wait on the wall.
 - **Not verified:** real phones, other browsers, a real touchscreen laptop, and how hard level 2 feels to a person. A bot that wins says the level is possible, not that it is fun. The blink fix and the audio were not checked in the browser this time.
 - **Next runner (leg 8):** new timers belong in the World, so a level change clears them. Level 2's gaps are 100 to 120 px: at boosted speed check that a jump does not overshoot the next platform (120 to 180 wide) into the spikes. The playtest skill explains how to go straight to level 2 and what the bot needs there. A touch bot must allow 20 px at platform edges, or slow polling misses the jump. Fairness rules for new levels are in `level-design-research.md`.
+
+
+### Leg 8: power-ups
+- **Changed for players:** `speed` (run 1.4 times as fast, blue lines behind the player, run animation) and `damage` (shots take 2 health and glow orange). Both show under the score as an icon and a time bar, which flashes in the last 1.5 s. Coins stay donuts; health is a red badge with a plus, speed a blue one with arrowheads, damage an orange one with a burst.
+- **Design:** the `powerUps` store holds `{ remaining, duration }` per kind, and `systems/power-ups.ts` counts it down after the movement step. `value` in the level file is the time in seconds; the strength is `POWER_UPS` in `config.ts`. A shot carries its own `damage`, set when fired. Drawing is in `rendering/power-ups.ts`. The World holds the timers, so a restart or level change clears them.
+- **Where:** level 1: speed at x 1500 (5 s), damage at x 2310 (10 s, before the boss). Level 2: speed at x 2750 (5 s, before the pit spike), damage at x 3350 on the bridge (12 s, for the last walkers and the boss).
+- **Level 2 also changed:** the wall at x 3160 (60 wide) is now at x 3140 and 100 wide, and the walker before it patrols 110 instead of 120. A first version at 1.5 times speed threw the bots off the far side of that wall into the spikes.
+- **Measured.** Takeoff zone in px, real systems at 60 fps, enemies removed. "Ending" jumps (1 ms or 0.3 s left) gave the same as boosted ones, because speed lasts until landing. Browser counts are 3 px apart.
+
+  | Jump | Normal | Boosted | Browser normal, boosted, ending |
+  |---|---|---|---|
+  | L1 spikes 695, 1405, 2200, from the ground | 29.5, 31, 29.5 | 36.5, 32.5, 41.5 | 2200: 10, 13, 13 of 22 |
+  | L1 the same, from the platform before | 37, 34, 32 | 101.5, 97.5, 96.5 | 2200: 11, 19, 19 of 19 |
+  | L2 pit spike | 29.5 | 80.5 | 9, 17, 17 of 22 |
+  | L2 wall 3140 | 63.5 | 64.5 | 19 of 19 each |
+  | L2 gap from 3190 | 79 | 135 | 19 of 19 each |
+  | L2 gap from 3710 | 62 | 119.5 | 19 of 19 each |
+
+  From at least 27 px of takeoffs a spike is cleared at either speed. At 30 and 144 fps and with 10% jitter the smallest boosted zone was 29.5 px. If the player keeps holding right, the worst boosted landing leaves 12 frames on wall 3140, 77 on the bridge and 21 on the last platform. Other level 2 gaps are also wider when boosted.
+- **Decisions:** speed at 1.4, not 1.5, for more room on landing. It is not in level 2's open ground (x 1710), where a boosted player can overrun the walls into a walker or the pit spike. New sound `power-up.wav` from the generator, as it took five lines and left the other files identical. A shorter pickup taken during a longer one would shorten it; no level has two of a kind. Power-ups are hidden on the end screens, whose title comes close.
+- **Tests:** 585 (545 before). The shot fixtures gained `damage: 1`; no assertion changed. Eleven deliberate breaks each made a test fail.
+- **Verified in the browser:** with the final layout bots won both levels with the power-ups at 1280x720 (keys) and touch at 844x390, 568x320 and 320x568, and without them at 1280x720 and 568x320, with at most two hits per level. With both, the bots finish level 1 about 3 to 4 s sooner. The timers stand still while paused and are gone in the next level; taking a pickup plays the new sound. Looked at every pickup, effect, the pause and the end screen at 1280x720, 320x568 and 568x320. No page errors.
+- **Not verified:** how the new sound sounds, real phones, other browsers, whether the boost feels good to a person, and boosted browser counts for the spikes at 695 and 1405 (script only).
+- **Next runner (leg 9):** the space under the score, from y 46 to 70 and x 16 to 160, is taken during play. **Leg 10:** the health badge and the power-ups are drawn by kind, not from a sprite, so only coins are in the `sprite` store.

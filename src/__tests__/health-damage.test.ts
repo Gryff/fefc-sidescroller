@@ -44,7 +44,7 @@ describe("updateHealthDamage", () => {
       health[enemyId] = { current: 2, max: 2 };
 
       const projId = world.createEntity();
-      projectile[projId] = { active: true };
+      projectile[projId] = { active: true, damage: 1 };
       collisionEvents[projId] = { collidingWith: [enemyId] };
 
       updateHealthDamage(world);
@@ -58,7 +58,7 @@ describe("updateHealthDamage", () => {
       health[enemyId] = { current: 1, max: 1 };
 
       const projId = world.createEntity();
-      projectile[projId] = { active: true };
+      projectile[projId] = { active: true, damage: 1 };
       collisionEvents[projId] = { collidingWith: [enemyId] };
 
       updateHealthDamage(world);
@@ -72,7 +72,7 @@ describe("updateHealthDamage", () => {
       enemyTag[enemyId] = true;
 
       const projId = world.createEntity();
-      projectile[projId] = { active: true };
+      projectile[projId] = { active: true, damage: 1 };
       collisionEvents[projId] = { collidingWith: [enemyId] };
 
       expect(() => updateHealthDamage(world)).not.toThrow();
@@ -84,7 +84,7 @@ describe("updateHealthDamage", () => {
       health[enemyId] = { current: 2, max: 2 };
 
       const projId = world.createEntity();
-      projectile[projId] = { active: true };
+      projectile[projId] = { active: true, damage: 1 };
       collider[projId] = {
         ...COLLIDER_SIZE.PROJECTILE,
         layer: COLLISION_LAYER.PROJECTILE,
@@ -114,7 +114,7 @@ describe("updateHealthDamage", () => {
       health[survivorId] = { current: 2, max: 2 };
 
       const projId = world.createEntity();
-      projectile[projId] = { active: true };
+      projectile[projId] = { active: true, damage: 1 };
       collider[projId] = {
         ...COLLIDER_SIZE.PROJECTILE,
         layer: COLLISION_LAYER.PROJECTILE,
@@ -135,7 +135,7 @@ describe("updateHealthDamage", () => {
       health[enemyId] = { current: 2, max: 2 };
 
       const projId = world.createEntity();
-      projectile[projId] = { active: false };
+      projectile[projId] = { active: false, damage: 1 };
       collisionEvents[projId] = { collidingWith: [enemyId] };
 
       updateHealthDamage(world);
@@ -347,7 +347,7 @@ describe("updateHealthDamage", () => {
     if (isBoss) bossTag[enemyId] = true;
     health[enemyId] = { current, max: 10 };
     const projId = world.createEntity();
-    projectile[projId] = { active: true };
+    projectile[projId] = { active: true, damage: 1 };
     collisionEvents[projId] = { collidingWith: [enemyId] };
   }
 
@@ -417,7 +417,7 @@ describe("updateHealthDamage", () => {
       health[enemyId] = { current, max: 10 };
       return [0, 1].map(() => {
         const projId = world.createEntity();
-        projectile[projId] = { active: true };
+        projectile[projId] = { active: true, damage: 1 };
         collisionEvents[projId] = { collidingWith: [enemyId] };
         return projId;
       });

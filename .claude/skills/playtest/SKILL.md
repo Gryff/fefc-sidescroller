@@ -43,7 +43,8 @@ const state = () => page.evaluate(() => {
     boss: all(s.bossTag)[0], // undefined once killed
     walkers: all(s.patrolAI),
     spikes: all(s.obstacleTag),
-    pickups: all(s.pickupTag),
+    pickups: all(s.pickupTag), // s.pickup[id].kind says which
+    powerUps: s.powerUps[player], // { speed?, damage? }, each with `remaining` ms
     platforms: all(s.solid), // add the collider size to know the edges
   };
 });
@@ -66,6 +67,8 @@ Poll about every 12 ms while holding right. This wins in about 20 s.
 - **Spikes:** jump when one is 45 to 64 px ahead. Never stop within 100 px of one: standing on it costs a hit per second.
 - **Pickups:** jump when one is 100 to 150 px ahead.
 - **Enemies:** fire every 220 ms when one is within 450 px. Stop 260 px away, but only on the ground, at the enemy's height. From the last platform, shots pass over the boss.
+- **While speed is active** (`powerUps.speed`), jump over a spike when it is 62 to 90 px ahead instead.
+- To play without power-ups, call `world.destroyEntity` on the `speed` and `damage` pickups at the start of each level.
 - **Always set a time limit**, about 30 s, so a stuck bot ends quickly.
 - Holding right and nothing else dies in about 11 s: a quick way to reach GAME OVER.
 
@@ -74,7 +77,7 @@ Poll about every 12 ms while holding right. This wins in about 20 s.
 The rules above, plus these. It wins in about 26 s with at most two hits, taken by dropping into a pit just as its walker comes close.
 
 - **Platforms:** with spikes in the gap ahead, jump in the last 20 px of the platform. Ignore spikes and pickups otherwise.
-- **Blocks and walls:** on the ground or a step, jump when one is 22 to 80 px ahead.
+- **Blocks and walls:** on the ground or a step, jump when one is 19 to 80 px ahead (20 is standing against it).
 - **Vertical walkers:** if one is in the gap, wait 25 px before the edge and fire until it is dead. They are only hit while level with the player.
 - **Boss:** stop near the end of the platform at x 3910 and fire. Shots from the ground pass under it.
 - To lose, stop in the first spike bed (x 660 to 1460).

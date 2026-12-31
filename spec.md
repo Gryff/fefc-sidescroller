@@ -28,7 +28,8 @@ A simple sidescroller game rendered on an HTML canvas. The player runs, jumps an
 - ✅ Collision Detection: Collisions with platforms, obstacles, and other entities.
 - ✅ Health & Damage: Walkers, the boss and spikes hurt the player on contact, followed by 1 second of invulnerability (i-frames) with a blinking sprite. Projectiles hurt walkers and the boss. Health bars float above the player, walkers and the boss.
 - ✅ Obstacles: Floor spikes. They damage the player only, and projectiles and walkers pass through them.
-- ✅ Pickups: Coins add to the score, health pickups restore health up to the maximum. Both use the donut sprite for now.
+- ✅ Pickups: Coins add to the score, health pickups restore health up to the maximum. Coins are donuts; the others are round badges with a symbol, drawn as shapes (`rendering/power-ups.ts`).
+- ✅ Power-ups: Speed (blue, arrowheads) makes the player run 1.4 times as fast; damage (orange, burst) makes shots take 2 health and glow. Each lasts the seconds given in the level file, and taking another starts the time again. Active ones show under the score with a bar for the time left, which flashes near the end. Speed never ends in mid-air, so a jump always goes as far as it was going to. The time stands still while paused, and nothing carries over to a restart or the next level.
 - ✅ Start Screen & Pause: The game opens on a screen with its title and controls (keys, plus touch hints on touch devices). Start with Enter, Space or the START button. Pause with P, Escape or the on-screen button; leaving the tab or window also pauses. Resume with P, Escape, Enter or the RESUME button. While paused, the level and its timers stand still and the sound is suspended. Whatever was held must be pressed again. On-screen buttons work by touch and mouse (`input/screen-buttons.ts`). Screens are listed in `rendering/overlay.ts`, and what they do is in `screen-actions.ts`.
 - ✅ Win, Lose & Restart: Killing the boss wins, running out of health loses. An overlay shows the outcome and score. Leave it with Enter or its button.
 - ✅ Levels: `LEVELS` in `config.ts` lists them in order. A win leads to the next level with the score kept, and after the last one to level 1 with a score of 0. A loss repeats the level with the score it was entered with. Health is full at every level start. The old level stays on screen until the new one is ready, so a load that fails says so and can be tried again. If the game cannot load at all, the page shows a TRY AGAIN button.
@@ -36,11 +37,10 @@ A simple sidescroller game rendered on an HTML canvas. The player runs, jumps an
 - ✅ Sound Effects & Music: Looping level music, win and lose jingles, and effects for shooting, hits, jumping, landing and pickups. Mute with M or the on-screen button; the choice is saved. See `audio.md`.
 
 ### In Progress 🚧
-- 🚧 Level Design: JSON-driven level loader spawns platforms, walkers, obstacles, pickups (coins/health), and the boss from the files in `public/levels`. A malformed file is rejected with an error naming the bad field. Still pending: a background per level (the image is hardcoded in `assets.ts`).
+- 🚧 Level Design: JSON-driven level loader spawns platforms, walkers, obstacles, pickups, and the boss from the files in `public/levels`. A malformed file is rejected with an error naming the bad field. Still pending: a background per level (the image is hardcoded in `assets.ts`).
 - 🚧 Score & Progression: Coin/health pickups, a live score HUD and progress across levels are in. Still pending: persistence and high scores.
 
 ### Not Done 🙅‍♂️
-- 🙅‍♂️ Power-ups: Speed and damage pickups with a time limit, as proposed in `level-design-research.md`.
 - 🙅‍♂️ Performance Optimization: Optimize rendering and asset management for smooth gameplay.
 
 ---

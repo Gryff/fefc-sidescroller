@@ -12,7 +12,7 @@ export function updatePlayerAnimation(
   playerState: PlayerState,
   delta: number,
 ): void {
-  const { grounded, sprite, velocity } = world.stores;
+  const { grounded, powerUps, sprite, velocity } = world.stores;
   const [playerEntityId] = world.query("playerTag", "sprite", "velocity");
   if (playerEntityId === undefined) return;
 
@@ -39,7 +39,7 @@ export function updatePlayerAnimation(
     } else if (!onGround && vy >= 0) {
       animName = "fall";
     } else if (playerState.isMoving) {
-      animName = "walk";
+      animName = powerUps[playerEntityId]?.speed ? "run" : "walk";
     } else {
       animName = "idle";
     }

@@ -1,6 +1,6 @@
 # Level Design System Research
 
-> **Status:** every step in this document is implemented, except the speed and damage power-ups. Corrected to match the code. See `spec.md` for current status.
+> **Status:** every step in this document is implemented. Corrected to match the code. See `spec.md` for current status.
 
 ## Current State
 
@@ -36,7 +36,7 @@ All added, in `src/components/components.ts`:
 | ~~`Health`~~ | ~~`{ current: number, max: number }` for player + enemies + boss~~ ✅ Done |
 | ~~`Damage`~~ | ~~`{ amount: number }` for obstacles/enemies on contact~~ ✅ Done. I-frames are a separate `Invulnerable` component: `{ remaining: number }` in ms |
 | ~~`Solid`~~ | ~~Tag — blocks movement (platforms, walls)~~ ✅ Done |
-| ~~`Pickup`~~ | ✅ Done as `{ kind: 'coin' \| 'health', value: number }`. `speed` and `damage` are not built |
+| ~~`Pickup`~~ | ✅ Done as `{ kind: 'coin' \| 'health' \| 'speed' \| 'damage', value: number }`. `PowerUps` holds the time left of the active ones |
 | ~~`PatrolAI`~~ | ~~`{ originX, originY, range, speed, direction }` — direction is a `Direction` string union, not `±1`~~ ✅ Done |
 | ~~`BossTag`~~ | ✅ Done. The boss has it as well as `EnemyTag`. It selects the boss hit sound and the win. The boss has no AI and does not move |
 
@@ -97,7 +97,7 @@ Differences from the original proposal:
 - There is no `background` field. The image is hardcoded in `assets.ts`.
 - Obstacles have no `width` or `height`. The spike size is in `config.ts`.
 - `patrol` also needs a `direction`.
-- Pickups are `coin` or `health` and carry a `value`. There is no `amount` or `duration`.
+- Pickups are `coin`, `health`, `speed` or `damage` and carry a `value`, which is the time in seconds for the last two. There is no `amount` or `duration`; the strength of the power-ups is in `config.ts`.
 - Every field is required and checked when the file loads (`src/level/level-parser.ts`). A bad one stops the load with an error naming it, such as `entities[3].patrol.speed`. Sizes, health, damage, values, patrol range and speed must be above 0.
 - A walker with `direction` `up` or `down` floats: it is not affected by gravity, and patrols `range` above and below its `y`.
 
@@ -111,6 +111,7 @@ Measured in the browser; the player jumps about 138 high and 144 far. The playte
 - **Blocks and walls:** a platform with `height` 64 minus its top, reaching down to the visible floor at 64.
 - **Vertical walkers:** keep `y` plus `range` below 0, or they sink into the ground, and leave 30 px or more beside them in a gap.
 - **Walkers near walls:** leave a gap of 50 px or more, both for a landing and because a walker pushed against a platform never turns.
+- **Speed pickups:** a boosted jump is about 202 far. It makes takeoff zones wider, but lands further along: check how much platform is left if the player keeps holding right. A 60 wide wall before spikes left almost nothing; a 100 wide one leaves 12 frames or more. Do not make a boosted player jump off a wall towards a spike 270 to 300 past it.
 - **Phones held upright** show only about 250 px ahead of the player, so keep bosses and guards that close to where they are fought.
 
 ### Key Design Decisions
@@ -156,12 +157,13 @@ Collectible items that the player walks over.
 |---|---|---|
 | `coin` | Adds `value` to the score | ✅ Done (not in the original proposal) |
 | `health` | Restores `value` HP to player, up to the maximum | ✅ Done |
-| `speed` | Multiplies player speed for a limited time | Not built |
-| `damage` | Multiplies projectile damage for a limited time | Not built (every projectile hit removes 1 health) |
+| `speed` | Player speed times 1.4 for `value` seconds, and until landing | ✅ Done |
+| `damage` | Shots fired in the next `value` seconds take 2 health instead of 1 | ✅ Done |
 
-- Components: `Position`, `Collider`, `Sprite`, `Pickup`, `PickupTag`
+- Components: `Position`, `Collider`, `Pickup`, `PickupTag`, and `Sprite` for coins
 - On overlap with player: apply effect, destroy entity
-- Both kinds are drawn with the donut sprite for now
+- Coins are drawn with the donut sprite, the others as badges by `rendering/power-ups.ts`
+- `power-ups.ts` in `systems` counts the time down
 
 ### Boss
 
@@ -200,7 +202,7 @@ Built in layers, each one testable independently:
 4. ~~**Health + damage system** — Add health to player and boss. Existing projectile hits now reduce boss HP. Contact damage from boss hurts player. HUD shows health.~~ ✅ Done (health is shown by floating bars, not in the HUD)
 5. ~~**Enemies** — Walker enemies with patrol AI, spawned from level data. Take damage from projectiles, deal contact damage.~~ ✅ Done (component-driven contact damage via `Damage`; walker uses asset-pack character sprites rather than a colored rect)
 6. ~~**Obstacles** — Static hazards loaded from level data that deal damage.~~ ✅ Done (floor spikes)
-7. **Pickups** — Health and power-up items scattered through the level. Coins and health ✅ done; speed and damage power-ups not built.
+7. ~~**Pickups** — Health and power-up items scattered through the level.~~ ✅ Done
 8. ~~**Level completion** — Boss death triggers win state.~~ ✅ Done (see `meta/plans/game-states.md`). A level without a boss cannot be won. The next level follows (`enterNextLevel` in `src/game-state.ts`).
 
 ---

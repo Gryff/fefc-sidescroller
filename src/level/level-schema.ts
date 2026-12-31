@@ -1,4 +1,4 @@
-import type { Direction } from "../components/components";
+import type { Direction, PickupKind } from "../components/components";
 
 export interface LevelData {
   name: string;
@@ -47,11 +47,14 @@ export interface ObstacleEntity {
 
 export interface PickupEntity {
   type: "pickup";
-  subtype: "coin" | "health";
+  subtype: PickupKind;
   x: number;
   /** Signed offset from the ground. Negative = above ground (e.g. on a platform). */
   y: number;
-  /** Coins add this to the score; health restores this many points. */
+  /**
+   * Coins add this to the score; health restores this many points; speed and
+   * damage last this many seconds.
+   */
   value: number;
 }
 

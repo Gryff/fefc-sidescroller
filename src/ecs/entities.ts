@@ -79,19 +79,22 @@ export interface PickupConfig {
 
 // Collectible. Static, no health, no velocity, no solid — it sits in the world
 // until the player overlaps it, then the pickup system applies its effect and
-// destroys it. Coins use the donut sprite; health pickups reuse it for now.
+// destroys it. Coins use the donut sprite; the renderer draws the others as
+// shapes, from their kind.
 export async function createPickup(world: World, config: PickupConfig): Promise<void> {
   const { collider, pickup, pickupTag, position, sprite } = world.stores;
   const id = world.createEntity();
 
-  const pickupSprite = await createSprite(
-    PICKUP_VISUAL.sprite,
-    PICKUP_VISUAL.frameWidth,
-    PICKUP_VISUAL.frameHeight,
-    1,
-  );
-  pickupSprite.scale = PICKUP_VISUAL.scale;
-  sprite[id] = pickupSprite;
+  if (config.kind === "coin") {
+    const coinSprite = await createSprite(
+      PICKUP_VISUAL.sprite,
+      PICKUP_VISUAL.frameWidth,
+      PICKUP_VISUAL.frameHeight,
+      1,
+    );
+    coinSprite.scale = PICKUP_VISUAL.scale;
+    sprite[id] = coinSprite;
+  }
 
   position[id] = {
     x: config.x,

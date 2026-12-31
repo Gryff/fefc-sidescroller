@@ -17,6 +17,7 @@ import type {
   PickupTag,
   PlayerTag,
   Position,
+  PowerUps,
   Projectile,
   Solid,
   Sprite,
@@ -35,6 +36,7 @@ export type ComponentStores = {
   obstacleTag: ObstacleTag;
   pickupTag: PickupTag;
   pickup: Pickup;
+  powerUps: PowerUps;
   collider: Collider;
   collisionEvents: CollisionEvents;
   health: Health;
@@ -66,6 +68,7 @@ export class World {
     obstacleTag: {},
     pickupTag: {},
     pickup: {},
+    powerUps: {},
     collider: {},
     collisionEvents: {},
     health: {},

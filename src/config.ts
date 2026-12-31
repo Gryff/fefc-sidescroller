@@ -47,6 +47,35 @@ export const BOSS = {
 
 export const PROJECTILE = {
   speed: 8,
+  damage: 1,
+} as const;
+
+// How long each lasts is the pickup's `value` in the level file.
+export const POWER_UPS = {
+  speedMultiplier: 1.4,
+  damageMultiplier: 2,
+  warningMs: 1500, // the time bar flashes for this long at the end
+  flashMs: 125,
+} as const;
+
+// Colours and symbols of the pickups that are drawn as shapes. The coin is a
+// donut.
+export const PICKUP_COLORS = {
+  health: "#c62828",
+  speed: "#1565c0",
+  damage: "#e65100",
+} as const;
+
+// Active power-ups, side by side under the score. Both together end left of the
+// pause button in a window 320 px wide.
+export const POWER_UP_HUD = {
+  x: 16,
+  y: 46,
+  iconSize: 24,
+  barWidth: 40,
+  barHeight: 8,
+  gap: 4, // between icon and bar
+  spacing: 8, // between power-ups
 } as const;
 
 export const JOYSTICK = {

@@ -8,6 +8,7 @@ const SFX = {
   land: { url: "/audio/land.wav", volume: 0.25 },
   coin: { url: "/audio/coin.wav", volume: 0.3 },
   health: { url: "/audio/health.wav", volume: 0.3 },
+  powerUp: { url: "/audio/power-up.wav", volume: 0.2 },
 } as const;
 
 // One track plays at a time, so the jingles are tracks that do not loop.

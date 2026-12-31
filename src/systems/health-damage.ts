@@ -29,7 +29,7 @@ export function updateHealthDamage(world: World): GameEvent[] {
       const target = otherId in bossTag ? "boss" : "walker";
       let died = false;
       if (otherId in health) {
-        health[otherId].current -= 1;
+        health[otherId].current -= projectile[projId].damage;
         if (health[otherId].current <= 0) {
           died = true;
           world.destroyEntity(otherId);

@@ -7,10 +7,18 @@ import {
   INVULNERABILITY,
   JOYSTICK,
   PAUSE_BUTTON,
+  PICKUP_VISUAL,
+  PROJECTILE,
 } from "../config";
 import type { World } from "../ecs/world";
 import { isRunning } from "../game-phase";
 import type { GameAssets, GameContext, GameState } from "../types";
+import {
+  drawActivePowerUps,
+  drawPickupIcon,
+  drawPowerShotGlow,
+  drawSpeedLines,
+} from "./power-ups";
 import { currentScreen, drawOverlay, pauseButtonRect } from "./overlay";
 
 function drawSprite(
@@ -80,7 +88,7 @@ export function render(
 ): void {
   const { ctx, view, isTouchDevice } = gameCtx;
   const { world } = state;
-  const { collider, health, position, projectile, sprite } = world.stores;
+  const { collider, health, pickup, position, powerUps, projectile, sprite } = world.stores;
 
   ctx.clearRect(0, 0, view.width, view.height);
 
@@ -172,6 +180,9 @@ export function render(
   ctx.restore();
 
   for (const id of world.query("playerTag", "sprite")) {
+    if (powerUps[id]?.speed && state.player.isMoving) {
+      drawSpeedLines(ctx, position[id], state.player.facingRight);
+    }
     drawSprite(ctx, world, id, isRunning(state.phase));
   }
   for (const id of world.query("enemyTag")) {
@@ -197,14 +208,23 @@ export function render(
     drawSprite(ctx, world, id);
   }
 
-  // Pickups (coins, health)
-  for (const id of world.query("pickupTag", "sprite")) {
-    drawSprite(ctx, world, id);
+  // Pickups
+  for (const id of world.query("pickup", "position")) {
+    const { kind } = pickup[id];
+    if (kind === "coin") {
+      drawSprite(ctx, world, id);
+    } else {
+      const { x, y } = position[id];
+      drawPickupIcon(ctx, kind, x, y, PICKUP_VISUAL.collider.width);
+    }
   }
 
   // Projectiles
   for (const projId in projectile) {
     if (projectile[projId] && projectile[projId].active) {
+      if (projectile[projId].damage > PROJECTILE.damage) {
+        drawPowerShotGlow(ctx, position[projId]);
+      }
       drawSprite(ctx, world, Number(projId));
     }
   }
@@ -263,6 +283,13 @@ export function render(
   ctx.strokeText(scoreText, 16, 16, maxWidth);
   ctx.fillText(scoreText, 16, 16, maxWidth);
   ctx.restore();
+
+  // Not on the end screens, whose title may reach this high.
+  if (!state.outcome) {
+    for (const id of world.query("playerTag", "powerUps")) {
+      drawActivePowerUps(ctx, powerUps[id]);
+    }
+  }
 
   // Pause button
   const { x, y, width, height } = pause;

@@ -45,6 +45,7 @@ Small additions made during implementation. The text below includes them.
 | `land` | the player lands after at least 100 ms in the air | 0.25 |
 | `coin` | coin collected | 0.3 |
 | `health` | health pickup collected | 0.3 |
+| `powerUp` | speed or damage pickup collected | 0.2 |
 
 Music is one channel: starting a track fades out the previous one over 150 ms.
 
@@ -148,7 +149,7 @@ Volumes were balanced by measurement, not by ear.
 
 ## Changes by file
 
-- **`scripts/generate-audio.mjs`**, **`public/audio/*.wav`** (new): `shoot`, `enemy-hit`, `boss-hit`, `player-hurt`, `jump`, `land`, `coin`, `health`, `win`, `lose`, `level-1`.
+- **`scripts/generate-audio.mjs`**, **`public/audio/*.wav`** (new): `shoot`, `enemy-hit`, `boss-hit`, `player-hurt`, `jump`, `land`, `coin`, `health`, `power-up`, `win`, `lose`, `level-1`.
 - **`src/audio.ts`**, **`src/input/audio-controls.ts`** (new): as above.
 - **`src/systems/landing.ts`** (new): `updateLanding(world: World, delta: number): boolean`.
 - **`src/components/components.ts`**, **`src/ecs/world.ts`**: the `airborne` store, `{ ms }` per entity.

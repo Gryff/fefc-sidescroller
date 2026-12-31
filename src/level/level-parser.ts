@@ -72,7 +72,7 @@ function parseEntity(entity: ObjectReader): LevelEntity {
     case "pickup":
       return {
         type,
-        subtype: entity.oneOf("subtype", ["coin", "health"]),
+        subtype: entity.oneOf("subtype", ["coin", "health", "speed", "damage"]),
         x: entity.number("x"),
         y: entity.number("y"),
         value: entity.positive("value"),

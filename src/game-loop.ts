@@ -16,6 +16,7 @@ import { updateProjectiles } from "./systems/projectile";
 import { updateHealthDamage } from "./systems/health-damage";
 import { updateInvulnerability } from "./systems/invulnerability";
 import { updatePickups } from "./systems/pickups";
+import { updatePowerUps } from "./systems/power-ups";
 import { updateCamera } from "./systems/camera";
 
 // Cap delta to prevent a huge jump after the tab is backgrounded.
@@ -51,6 +52,7 @@ function update(
   // Always counts down, or a player who wins during i-frames could stay hidden
   // by the blink.
   updateInvulnerability(world, delta);
+  updatePowerUps(world, delta);
 
   // Collision detection & reactions. Off after the end, so health, score and
   // the outcome are final.

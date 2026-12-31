@@ -4,6 +4,8 @@ import {
   CHARACTER_ANIMATIONS,
   COLLISION_LAYER,
   COLLISION_MASK,
+  PLAYER,
+  POWER_UPS,
 } from "../config";
 import { World } from "../ecs/world";
 import { startGameLoop } from "../game-loop";
@@ -79,7 +81,7 @@ function spawnShotEnemy(hp: number): number {
   const id = spawn("ENEMY", FAR_X);
   enemyTag[id] = true;
   health[id] = { current: hp, max: hp };
-  projectile[spawn("PROJECTILE", FAR_X)] = { active: true };
+  projectile[spawn("PROJECTILE", FAR_X)] = { active: true, damage: 1 };
   return id;
 }
 
@@ -281,6 +283,46 @@ describe("game loop event order", () => {
     expect(playMusic.mock.invocationCallOrder[0]).toBeGreaterThan(
       Math.max(...playSfx.mock.invocationCallOrder),
     );
+  });
+});
+
+describe("power-ups", () => {
+  const active = () => state.world.stores.powerUps[playerId];
+
+  it("speed the player up without scoring, stop while paused, and end", () => {
+    pickup[spawn("PICKUP", PLAYER_X)] = { kind: "speed", value: 1 };
+    tick(2);
+    expect(state.score).toBe(0);
+    const taken = active()?.speed?.remaining;
+    expect(taken).toBeGreaterThan(900);
+
+    pauseGame(state);
+    tick(200);
+    expect(active()?.speed?.remaining).toBe(taken);
+
+    state.phase = "playing";
+    input[playerId].right = true;
+    const { x } = position[playerId];
+    tick();
+    expect(position[playerId].x - x).toBeCloseTo(
+      PLAYER.speed * POWER_UPS.speedMultiplier,
+    );
+    tick(60);
+    expect(active()).toEqual({});
+  });
+
+  it.each(["won", "lost"] as const)("are gone in the level after %s", async (phase) => {
+    pickup[spawn("PICKUP", PLAYER_X)] = { kind: "damage", value: 60 };
+    tick(2);
+    expect(active()?.damage).toBeDefined();
+    state.phase = phase;
+    await enterNextLevel(state, () => {
+      const next = new World(3200);
+      spawnPlayer(next);
+      return Promise.resolve(next);
+    });
+    tick();
+    expect(state.world.stores.powerUps).toEqual({});
   });
 });
 

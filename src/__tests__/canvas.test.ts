@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { INVULNERABILITY, OVERLAY, VIEW } from "../config";
+import { INVULNERABILITY, JOYSTICK, OVERLAY, POWER_UP_HUD, VIEW } from "../config";
 import { World } from "../ecs/world";
 import { createGameState } from "../game-state";
 import { createCanvas } from "../rendering/canvas";
 import { currentScreen, pauseButtonRect } from "../rendering/overlay";
+import { powerUpHudRect } from "../rendering/power-ups";
 import { render } from "../rendering/renderer";
 import { computeView } from "../rendering/view";
 import type { GameAssets, GameContext } from "../types";
@@ -261,6 +262,69 @@ describe("render", () => {
     const [text, x, , maxWidth] = fillText.mock.calls[0] as [string, ...number[]];
     expect(text).toContain("123456");
     expect(x + maxWidth).toBeLessThan(pauseButtonRect(320).x);
+  });
+
+  it("draws every kind of pickup differently", () => {
+    const { ctx, view } = createCanvas();
+    const { pickup, pickupTag } = world.stores;
+    const looks = (["coin", "health", "speed", "damage"] as const).map((kind) => {
+      const shapes: unknown[] = [];
+      Object.assign(ctx, {
+        lineTo: (...point: number[]) => shapes.push(point),
+        fill: () => shapes.push(ctx.fillStyle),
+      });
+      drawn.length = 0;
+      const id = world.createEntity();
+      pickup[id] = { kind, value: 1 };
+      pickupTag[id] = true;
+      position[id] = { x: 300, y: 0 };
+      if (kind === "coin") {
+        sprite[id] = { ...sprite[player], image: { complete: true } as HTMLImageElement };
+      }
+      render({ ctx, view } as GameContext, createGameState(world), assets);
+      world.destroyEntity(id);
+      return JSON.stringify([shapes, drawn.length]);
+    });
+    expect(new Set(looks).size).toBe(4);
+  });
+
+  it.each([
+    ["playing", true, null],
+    ["paused", true, null],
+    ["won", false, "won"],
+  ] as const)("while %s, shows the time left of both power-ups: %s", (phase, shown, outcome) => {
+    const { ctx, view } = createCanvas();
+    const fillRect = vi.fn();
+    Object.assign(ctx, { fillRect });
+    world.stores.powerUps[player] = {
+      speed: { remaining: 2500, duration: 5000 },
+      damage: { remaining: 9000, duration: 12000 },
+    };
+    const state = createGameState(world, phase);
+    state.outcome = outcome;
+
+    render({ ctx, view } as GameContext, state, assets);
+
+    const widths = fillRect.mock.calls
+      .filter(([, , , height]) => height === POWER_UP_HUD.barHeight)
+      .map(([, , width]) => (width as number) / POWER_UP_HUD.barWidth);
+    expect(widths).toEqual(shown ? [1, 0.5, 1, 0.75] : []);
+  });
+
+  it("fits both power-ups between the score, buttons and controls", () => {
+    const scoreBottom = 16 + 24;
+    for (const [width, height] of [[320, 568], [568, 320]]) {
+      const pause = pauseButtonRect(width);
+      const joystickTop = height - JOYSTICK.margin - JOYSTICK.size;
+      for (const rect of [powerUpHudRect(0), powerUpHudRect(1)]) {
+        expect(rect.y).toBeGreaterThan(scoreBottom);
+        expect(rect.x + rect.width).toBeLessThan(pause.x);
+        expect(rect.y + rect.height).toBeLessThan(joystickTop);
+      }
+      expect(powerUpHudRect(1).x).toBeGreaterThan(
+        powerUpHudRect(0).x + powerUpHudRect(0).width,
+      );
+    }
   });
 
   it("keeps the level, controls and touch areas in place after a rotation", () => {

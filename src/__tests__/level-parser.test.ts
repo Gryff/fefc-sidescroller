@@ -37,6 +37,8 @@ const level: LevelData = {
     },
     { type: "obstacle", subtype: "spikes", x: 720, y: 0, damage: 1 },
     { type: "pickup", subtype: "coin", x: 500, y: -120, value: 10 },
+    { type: "pickup", subtype: "speed", x: 1500, y: 0, value: 5 },
+    { type: "pickup", subtype: "damage", x: 2310, y: 0, value: 10 },
   ],
 };
 

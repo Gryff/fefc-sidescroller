@@ -18,6 +18,8 @@
     { "type": "pickup", "subtype": "coin", "x": 1600, "y": -130, "value": 10 },
     { "type": "pickup", "subtype": "coin", "x": 2000, "y": -120, "value": 10 },
     { "type": "pickup", "subtype": "health", "x": 2450, "y": -135, "value": 2 },
+    { "type": "pickup", "subtype": "speed", "x": 1500, "y": 0, "value": 5 },
+    { "type": "pickup", "subtype": "damage", "x": 2310, "y": 0, "value": 10 },
     {
       "type": "enemy",
       "subtype": "walker",
