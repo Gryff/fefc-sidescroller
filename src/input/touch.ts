@@ -4,7 +4,7 @@ import type { ScreenActions } from "../screen-actions";
 import { currentScreen } from "../rendering/overlay";
 import type { View } from "../rendering/view";
 import type { GameState, JoystickState } from "../types";
-import { pressButtonAt, toViewPoint } from "./screen-buttons";
+import { pressButtonAt, toViewPoint, type Point } from "./screen-buttons";
 
 export function detectTouchDevice(): boolean {
   return (
@@ -36,6 +36,18 @@ export function setupTouchInput(
   state: GameState,
   actions: ScreenActions,
 ): void {
+  // The direction from the middle of the joystick to the finger.
+  function steer({ x, y }: Point): void {
+    const dx = x - (JOYSTICK.margin + JOYSTICK.size / 2);
+    const dy = y - (view.height - JOYSTICK.margin - JOYSTICK.size / 2);
+    const threshold = JOYSTICK.size * JOYSTICK.deadzone;
+    state.joystick.dir = {
+      left: dx < -threshold,
+      right: dx > threshold,
+      up: dy < -threshold,
+    };
+  }
+
   // Only new touches (changedTouches) count, not fingers already on the screen.
   canvas.addEventListener("touchstart", (event) => {
     const onScreen = currentScreen(state, true) !== null;
@@ -59,7 +71,7 @@ export function setupTouchInput(
       ) {
         state.joystick.touchId = touch.identifier;
         state.joystick.active = true;
-        state.joystick.dir = { left: false, right: false, up: false };
+        steer({ x, y });
         event.preventDefault();
       }
 
@@ -86,15 +98,7 @@ export function setupTouchInput(
     if (!state.joystick.active || state.joystick.touchId === null) return;
     for (const touch of Array.from(event.touches)) {
       if (touch.identifier === state.joystick.touchId) {
-        const { x, y } = toViewPoint(canvas, touch);
-        const centerX = JOYSTICK.margin + JOYSTICK.size / 2;
-        const centerY = view.height - JOYSTICK.margin - JOYSTICK.size / 2;
-        const dx = x - centerX;
-        const dy = y - centerY;
-        const threshold = JOYSTICK.size * JOYSTICK.deadzone;
-        state.joystick.dir.left = dx < -threshold;
-        state.joystick.dir.right = dx > threshold;
-        state.joystick.dir.up = dy < -threshold;
+        steer(toViewPoint(canvas, touch));
         event.preventDefault();
         break;
       }

@@ -14,7 +14,7 @@ A simple sidescroller game rendered on an HTML canvas. The player runs, jumps an
 - ✅ Background Scrolling: A camera follows the player through the level, with a dead zone in which the player moves freely. The background image pans with the camera.
 - ✅ Player Sprite:
   - Layered asset-pack sprite sheets (skin, hair, clothing).
-  - Sprite is mirrored to face the direction of movement.
+  - Sprite is mirrored to face the direction of movement. Each level starts facing right.
 - ✅ Player Movement:
   - Arrow keys and WASD supported for left/right movement and jumping.
   - Player position is constrained to the level bounds.
@@ -23,7 +23,7 @@ A simple sidescroller game rendered on an HTML canvas. The player runs, jumps an
   - Gravity pulls the player down, with ground collision detection.
 - ✅ Asset Loading: Game waits for all images to load before starting. Sounds load in the background and never delay the game.
 - ✅ Framerate-independent game loop: Delta time is normalised to 60fps (dt=1.0 at 60fps). All movement, physics, and projectile systems scale by dt so behaviour is consistent at any refresh rate. Delta is capped at 100ms to prevent large position jumps after tab backgrounding.
-- ✅ Touch/Mobile Controls: On-screen joystick and fire button. Touch areas match the drawn controls, the level is drawn over them so they never hide the player, only new touches fire, and releasing the joystick stops the player.
+- ✅ Touch/Mobile Controls: On-screen joystick and fire button. Touch areas match the drawn controls, the level is drawn over them so they never hide the player, the joystick steers from the first touch without a slide, only new touches fire, and releasing the joystick stops the player.
 - ✅ Player Animation: Idle, walk, jump, fall, attack and death animations from sprite sheets.
 - ✅ Collision Detection: Collisions with platforms, obstacles, and other entities.
 - ✅ Health & Damage: Walkers, the boss and spikes hurt the player on contact, followed by 1 second of invulnerability (i-frames) with a blinking sprite. Projectiles hurt walkers and the boss. Health bars float above the player, walkers and the boss.

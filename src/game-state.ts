@@ -40,7 +40,7 @@ export function createGameState(
   return {
     world,
     player: {
-      facingRight: false,
+      facingRight: true, // levels run from left to right
       isMoving: false,
       isAttacking: false,
       attackTimer: 0,

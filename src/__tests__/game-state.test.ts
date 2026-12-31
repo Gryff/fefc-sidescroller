@@ -62,6 +62,10 @@ describe("createGameState", () => {
     expect(a.joystick.dir).not.toBe(b.joystick.dir);
     expect(a.fireButton).not.toBe(b.fireButton);
   });
+
+  it("faces the player towards the level, so a first shot goes right", () => {
+    expect(createGameState(world).player.facingRight).toBe(true);
+  });
 });
 
 describe("endGame", () => {

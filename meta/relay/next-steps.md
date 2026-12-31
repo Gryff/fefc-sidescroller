@@ -32,7 +32,7 @@ Make the game fair, playable on a phone, and more than one level long. Working o
 | 7 | Level progression and level 2 | done |
 | 8 | Speed and damage power-ups | done |
 | 9 | Saved high score | done |
-| 10 | Independent review and full playtest | todo |
+| 10 | Independent review and full playtest | done |
 
 ### Leg 1: first spike
 The spike at x 720 in level 1 is nearly impossible to clear, because of the platform at x 850 (see "To Fix" in `spec.md`). Moving it to x 680 cleared only 3 of 6 starts. Measure several layouts, moving the spike or the platform, with starts 3 px apart, from the ground and from the first platform. Pick one about as forgiving as the other two spikes, measured the same way. Coins must stay reachable. Record the numbers.
@@ -76,6 +76,8 @@ Fresh eyes on the whole diff against `origin/main`, then a full browser playtest
 - A patrolling walker pushed against a platform never turns round, and a vertical one whose range passes y 0 sinks into the ground. Neither is rejected when a level loads (leg 4, found by reading the code).
 
 - Level 2: a boosted player who climbs back onto the wall at x 2660 and jumps off its right half lands on the pit spike. Optional and backwards, so left (leg 8).
+- A next level whose download hangs, rather than fails, shows "Loading..." with no way out but reloading the page, which loses the run. `fetch` and image decoding have no time limit (leg 10, from the code).
+- P or Escape while a level loads does nothing, so play starts when it is ready. Leaving the page does pause (leg 10).
 
 ## Leg log
 
@@ -211,3 +213,15 @@ Fresh eyes on the whole diff against `origin/main`, then a full browser playtest
 - **Verified in the browser:** bots won both levels in one first run at 1280x720 (keys) and 568x320 (touch): 30, then 110, no record claimed, and 110 was there after a reload. With scores set by script and a real boss kill or spike death, at 1280x720, and 320x568 and 568x320 with and without touch: first visit, 0, record, equal score, failed load with and without a record, loss back to the entry score, reload. Looked at all but the 0 screen, up to 123456: everything fits. Seven kinds of junk, storage that throws on every access, and storage that only refuses writes: the game plays, with no page errors.
 - **Not verified:** real phones, other browsers, private browsing, two real tabs (unit test only), and the production build beyond building it.
 - **Next runner (leg 10):** the bots end with 110 of 130 points, so set `localStorage` or `__game.score` to see a record. A coin with a fractional `value` would give a best score that is not read back; all are 10 today. Clear `fefc-best-score` for a first visit; a new Playwright context has none.
+
+### Leg 10: review
+- **Found and fixed**, both older than this branch:
+  - Touching the joystick off its centre did nothing until the finger slid. It now steers from the first touch (`touch.ts`).
+  - The player faced left at every level start, so a shot before the first step flew off the left edge. It now faces right (`createGameState`).
+- **Tests:** 619 (617 before). Both new tests fail without the fixes. The firing test in `game-loop.test.ts` relied on the old default, so it now sets `facingRight` to false itself; its assertions are unchanged.
+- **Production build in a browser**, 1280x720 keys and 390x844 touch: start, pause, level 1, level 2, final win and play again. The minified state was reached by wrapping `Object.assign` in `addInitScript` and pausing once. The dev server gave the same at 1280x720 (before the fixes), 568x320 (before) and 844x390 (after).
+- **Where legs meet, all as described in the log:** power-ups through a mid-air pause, death, restart and level change; a record kept over two failed loads, a retry, a level 2 loss and a new run; a slow load with P, Enter, Space, a rotation and lost focus; keys and the joystick held through pause, win, loss and load; one level track at a time, none after a failed load, silent while paused also after M or a tab change.
+- **Random play:** four 80 s runs with random keys, clicks, resizes, blurs and failing image loads, checking music, positions, held input and best score. No game fault. Two runs each logged one "no music" sample at a boss kill, which I put down to the script reading phase and sound in two steps.
+- **Getting stuck:** a search with the real movement code, ignoring enemies and damage, tried left, right and jump from every reachable spot in both levels at both speeds. From each one the player can still reach the boss. A bot that also stopped and turned back at random won level 2 on desktop and portrait touch.
+- **Docs:** `spec.md` updated for both fixes. Found nothing wrong in `audio.md`, `level-design-research.md` or the playtest skill.
+- **Not verified:** real phones, Safari, Firefox, how it sounds, how hard it feels to a person. Focus and tab changes were faked here.

@@ -430,6 +430,7 @@ describe("firing", () => {
   });
 
   it("starts at the player's position, facing as on the last tick", () => {
+    state.player.facingRight = false;
     press("ArrowRight");
     press("Space");
     tick();

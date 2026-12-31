@@ -132,6 +132,16 @@ describe("touch input", () => {
     expect(state.joystick.dir.up).toBe(true);
   });
 
+  it("steers as soon as the joystick is touched, without a slide", () => {
+    const edge = JOYSTICK.size / 2 - 5;
+    send("touchstart", [finger(0, STICK.x + edge, STICK.y)]);
+    expect(state.joystick.dir).toEqual({ left: false, right: true, up: false });
+    send("touchend", [finger(0, STICK.x + edge, STICK.y)], []);
+
+    send("touchstart", [finger(1, STICK.x, STICK.y - edge)]);
+    expect(state.joystick.dir).toEqual({ left: false, right: false, up: true });
+  });
+
   it("stops the player when the joystick is released", () => {
     send("touchstart", [finger(0, STICK.x, STICK.y)]);
     const moved = finger(0, STICK.x + JOYSTICK.size / 2, STICK.y);
