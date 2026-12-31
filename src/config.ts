@@ -1,5 +1,8 @@
 import type { AnimationMap } from "./components/components";
 
+// In playing order. Winning the last one wins the game.
+export const LEVELS = ["/levels/level-1.json", "/levels/level-2.json"] as const;
+
 // All game constants in one place for easy tuning.
 // Speed/velocity/gravity values are expressed in units-per-frame at 60fps.
 // The game loop normalises delta time (dt=1.0 at 60fps) before passing it to
@@ -140,7 +143,7 @@ export const HEALTH_BAR = {
   borderWidth: 1,
 } as const;
 
-// Touch devices only. Left of the sound button, which is in index.html: 16 px
+// Left of the sound button, which is in index.html: 16 px
 // from the right, 88 px wide and also 12 px from the top.
 export const PAUSE_BUTTON = {
   size: 44,
@@ -149,7 +152,7 @@ export const PAUSE_BUTTON = {
 } as const;
 
 // Text screens: start, pause, win and lose. From top to bottom: a title, lines
-// of text, a hint and, on touch devices, a button.
+// of text, a hint and a button.
 export const OVERLAY = {
   dimColor: "rgba(0, 0, 0, 0.55)",
   titleColor: "#ffd84d",

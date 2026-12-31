@@ -1,15 +1,10 @@
 import { FIRE_BUTTON, JOYSTICK } from "../config";
 import type { World } from "../ecs/world";
 import type { ScreenActions } from "../screen-actions";
-import {
-  currentScreen,
-  isInRect,
-  overlayLayout,
-  pauseButtonRect,
-  type ButtonRect,
-} from "../rendering/overlay";
+import { currentScreen } from "../rendering/overlay";
 import type { View } from "../rendering/view";
 import type { GameState, JoystickState } from "../types";
+import { pressButtonAt, toViewPoint } from "./screen-buttons";
 
 export function detectTouchDevice(): boolean {
   return (
@@ -32,20 +27,8 @@ export function applyJoystickInput(
   input[playerEntityId].up = joystickState.dir.up;
 }
 
-// Client coordinates → view coordinates, wherever the canvas is on the page.
-function toViewPoint(
-  canvas: HTMLCanvasElement,
-  touch: Touch,
-): { x: number; y: number } {
-  const bounds = canvas.getBoundingClientRect();
-  return {
-    x: touch.clientX - bounds.left - canvas.clientLeft,
-    y: touch.clientY - bounds.top - canvas.clientTop,
-  };
-}
-
 // Handlers must read nested state, the World included, through `state`: a
-// restart replaces it. The same goes for `view`, which changes when the window
+// new level replaces it. The same goes for `view`, which changes when the window
 // is resized.
 export function setupTouchInput(
   canvas: HTMLCanvasElement,
@@ -55,27 +38,14 @@ export function setupTouchInput(
 ): void {
   // Only new touches (changedTouches) count, not fingers already on the screen.
   canvas.addEventListener("touchstart", (event) => {
-    const touched = (rect: ButtonRect): boolean =>
-      Array.from(event.changedTouches).some((touch) => {
-        const { x, y } = toViewPoint(canvas, touch);
-        return isInRect(x, y, rect);
-      });
-
-    // The finger that presses a screen's button does nothing else: the controls
-    // only take new touches.
-    const screen = currentScreen(state, true);
-    if (screen) {
-      if (touched(overlayLayout(view.width, view.height, screen).button)) {
-        event.preventDefault();
-        actions.advance();
-      }
-      return;
-    }
-    if (touched(pauseButtonRect(view.width))) {
-      event.preventDefault();
-      actions.pause();
-      return;
-    }
+    const onScreen = currentScreen(state, true) !== null;
+    // The finger that presses a button does nothing else: the controls only take
+    // new touches.
+    const pressed = Array.from(event.changedTouches).some((touch) =>
+      pressButtonAt(toViewPoint(canvas, touch), view, state, actions, true),
+    );
+    if (pressed) event.preventDefault();
+    if (pressed || onScreen) return;
 
     for (const touch of Array.from(event.changedTouches)) {
       const { x, y } = toViewPoint(canvas, touch);

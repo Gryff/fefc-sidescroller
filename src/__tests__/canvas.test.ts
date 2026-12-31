@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { OVERLAY, VIEW } from "../config";
+import { INVULNERABILITY, OVERLAY, VIEW } from "../config";
 import { World } from "../ecs/world";
 import { createGameState } from "../game-state";
 import { createCanvas } from "../rendering/canvas";
-import { currentScreen } from "../rendering/overlay";
+import { currentScreen, pauseButtonRect } from "../rendering/overlay";
 import { render } from "../rendering/renderer";
 import { computeView } from "../rendering/view";
 import type { GameAssets, GameContext } from "../types";
@@ -196,7 +196,7 @@ describe("render", () => {
     expect(drawn).toHaveLength(6);
   });
 
-  it.each(["won", "restarting"] as const)("shows the outcome while %s", (phase) => {
+  it.each(["won", "loading"] as const)("shows the outcome while %s", (phase) => {
     const { ctx, view } = createCanvas();
     const fillText = vi.fn();
     Object.assign(ctx, { fillText });
@@ -206,7 +206,9 @@ describe("render", () => {
 
     render({ ctx, view } as GameContext, state, assets);
 
-    expect(fillText.mock.calls.map(([text]) => text as string)).toContain("YOU WIN!");
+    expect(fillText.mock.calls.map(([text]) => text as string)).toContain(
+      "LEVEL 1 CLEAR!",
+    );
     expect(drawn.map(({ image }) => image)).toContain(sprite[player].image);
   });
 
@@ -225,11 +227,40 @@ describe("render", () => {
     const { title, titleColor, lines, hint, button } = screen;
     expect(texts.slice(texts.findIndex(([text]) => text === title))).toEqual([
       [title, titleColor],
-      ...[...lines, hint, ...(button ? [button] : [])].map((text) => [
+      ...[...lines, hint, button].map((text) => [
         text,
         OVERLAY.textColor,
       ]),
     ]);
+  });
+
+  it.each([
+    ["playing", false],
+    ["paused", true],
+  ] as const)("while %s, draws a player in the hidden part of the blink: %s", (phase, shown) => {
+    const { ctx, view } = createCanvas();
+    const { invulnerable } = world.stores;
+    invulnerable[player] = { remaining: INVULNERABILITY.blinkIntervalMs };
+
+    render({ ctx, view } as GameContext, createGameState(world, phase), assets);
+
+    const images = drawn.map(({ image }) => image);
+    expect(images.includes(sprite[player].image)).toBe(shown);
+  });
+
+  it("keeps any score clear of the pause button", () => {
+    page.innerWidth = 320;
+    const { ctx, view } = createCanvas();
+    const fillText = vi.fn();
+    Object.assign(ctx, { fillText });
+    const state = createGameState(world);
+    state.score = 123456;
+
+    render({ ctx, view } as GameContext, state, assets);
+
+    const [text, x, , maxWidth] = fillText.mock.calls[0] as [string, ...number[]];
+    expect(text).toContain("123456");
+    expect(x + maxWidth).toBeLessThan(pauseButtonRect(320).x);
   });
 
   it("keeps the level, controls and touch areas in place after a rotation", () => {

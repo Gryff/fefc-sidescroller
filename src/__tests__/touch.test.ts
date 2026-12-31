@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FIRE_BUTTON, JOYSTICK } from "../config";
 import { World } from "../ecs/world";
 import { createGameState, pauseGame } from "../game-state";
+import { setupMouseInput } from "../input/screen-buttons";
 import { applyJoystickInput, setupTouchInput } from "../input/touch";
 import {
   currentScreen,
@@ -40,6 +41,7 @@ function finger(identifier: number, x: number, y: number): Finger {
 
 let state: GameState;
 let send: (type: string, changed: Finger[], all?: Finger[]) => void;
+let click: (x: number, y: number, fields?: object) => void;
 let player: number;
 let view: View;
 const actions = { advance: vi.fn(), pause: vi.fn() };
@@ -72,6 +74,21 @@ beforeEach(() => {
     state,
     actions,
   );
+  setupMouseInput(
+    canvas as unknown as HTMLCanvasElement,
+    view,
+    state,
+    actions,
+    false,
+  );
+  click = (x, y, fields = {}) =>
+    handlers.pointerdown({
+      pointerType: "mouse",
+      button: 0,
+      clientX: x + LEFT,
+      clientY: y + TOP,
+      ...fields,
+    });
   send = (type, changed, all = changed) =>
     handlers[type]({
       changedTouches: changed,
@@ -229,5 +246,36 @@ describe("touch input", () => {
 
     expect(input[player].fire).toBe(false);
     expect(state.joystick.active).toBe(false);
+  });
+});
+
+describe("mouse input", () => {
+  it.each(["start", "paused", "won", "lost"] as const)("presses the button on %s", (phase) => {
+    state.phase = phase;
+    if (phase === "won" || phase === "lost") state.outcome = phase;
+    const screen = currentScreen(state, false);
+    if (!screen) throw new Error("no screen");
+    const { button } = overlayLayout(WIDTH, HEIGHT, screen);
+    const x = button.x + button.width / 2;
+    const y = button.y + 1;
+
+    click(x, button.y - 1);
+    click(x, y, { button: 2 });
+    click(x, y, { pointerType: "touch" }); // also sent as a touch event
+    expect(actions.advance).not.toHaveBeenCalled();
+
+    click(x, y);
+    expect(actions.advance).toHaveBeenCalledTimes(1);
+  });
+
+  it("pauses, and does nothing elsewhere", () => {
+    const { x, y } = pauseButtonRect(WIDTH);
+    click(FIRE.x, FIRE.top + 10);
+    click(x - 1, y + 1);
+    expect(actions.pause).not.toHaveBeenCalled();
+    click(x + 1, y + 1);
+    expect(actions.pause).toHaveBeenCalledTimes(1);
+    expect(actions.advance).not.toHaveBeenCalled();
+    expect(input[player].fire).toBe(false);
   });
 });

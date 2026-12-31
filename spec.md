@@ -2,7 +2,7 @@ fefc-sidescroller/spec.md
 # FEFC Sidescroller Spec
 
 ## Overview
-A simple sidescroller game rendered on an HTML canvas. The player runs, jumps and shoots through a scrolling level of platforms, walkers, spikes and pickups, and wins by killing the boss at the end.
+A simple sidescroller game rendered on an HTML canvas. The player runs, jumps and shoots through two scrolling levels of platforms, walkers, spikes and pickups. Killing the boss at the end of a level clears it, and clearing the last one wins the game.
 
 ---
 
@@ -29,13 +29,15 @@ A simple sidescroller game rendered on an HTML canvas. The player runs, jumps an
 - ✅ Health & Damage: Walkers, the boss and spikes hurt the player on contact, followed by 1 second of invulnerability (i-frames) with a blinking sprite. Projectiles hurt walkers and the boss. Health bars float above the player, walkers and the boss.
 - ✅ Obstacles: Floor spikes. They damage the player only, and projectiles and walkers pass through them.
 - ✅ Pickups: Coins add to the score, health pickups restore health up to the maximum. Both use the donut sprite for now.
-- ✅ Start Screen & Pause: The game opens on a screen with its title and controls (keys, or touch hints on touch devices). Start with Enter, Space or the START button. Pause with P, Escape or the on-screen button (touch devices); leaving the tab or window also pauses. Resume with P, Escape, Enter or the RESUME button. While paused, the level and its timers stand still and the sound is suspended. Whatever was held must be pressed again. Screens are listed in `rendering/overlay.ts`, and what they do is in `screen-actions.ts`.
-- ✅ Win, Lose & Restart: Killing the boss wins, running out of health loses. An overlay shows the outcome and score. Restart with Enter, or the RESTART button on touch devices. The old level stays on screen until the new one is ready, so a restart that fails can be tried again. See `meta/plans/game-states.md`.
+- ✅ Start Screen & Pause: The game opens on a screen with its title and controls (keys, plus touch hints on touch devices). Start with Enter, Space or the START button. Pause with P, Escape or the on-screen button; leaving the tab or window also pauses. Resume with P, Escape, Enter or the RESUME button. While paused, the level and its timers stand still and the sound is suspended. Whatever was held must be pressed again. On-screen buttons work by touch and mouse (`input/screen-buttons.ts`). Screens are listed in `rendering/overlay.ts`, and what they do is in `screen-actions.ts`.
+- ✅ Win, Lose & Restart: Killing the boss wins, running out of health loses. An overlay shows the outcome and score. Leave it with Enter or its button.
+- ✅ Levels: `LEVELS` in `config.ts` lists them in order. A win leads to the next level with the score kept, and after the last one to level 1 with a score of 0. A loss repeats the level with the score it was entered with. Health is full at every level start. The old level stays on screen until the new one is ready, so a load that fails says so and can be tried again. If the game cannot load at all, the page shows a TRY AGAIN button.
+- ✅ Level 1 is flat ground with single platforms and spikes. Level 2 crosses long spike beds on platforms, with floating walkers in the gaps, then walled pits, and ends with a boss on a pedestal behind a floating guard.
 - ✅ Sound Effects & Music: Looping level music, win and lose jingles, and effects for shooting, hits, jumping, landing and pickups. Mute with M or the on-screen button; the choice is saved. See `audio.md`.
 
 ### In Progress 🚧
-- 🚧 Level Design: JSON-driven level loader spawns platforms, walkers, obstacles, pickups (coins/health), and the boss from `public/levels/level-1.json`. A malformed file is rejected with an error naming the bad field. Still pending: more levels, and a background per level (the image is hardcoded in `assets.ts`).
-- 🚧 Score & Progression: Coin/health pickups and a live score HUD are in. Still pending: persistence, high scores, and progress across levels.
+- 🚧 Level Design: JSON-driven level loader spawns platforms, walkers, obstacles, pickups (coins/health), and the boss from the files in `public/levels`. A malformed file is rejected with an error naming the bad field. Still pending: a background per level (the image is hardcoded in `assets.ts`).
+- 🚧 Score & Progression: Coin/health pickups, a live score HUD and progress across levels are in. Still pending: persistence and high scores.
 
 ### Not Done 🙅‍♂️
 - 🙅‍♂️ Power-ups: Speed and damage pickups with a time limit, as proposed in `level-design-research.md`.
@@ -48,7 +50,7 @@ A simple sidescroller game rendered on an HTML canvas. The player runs, jumps an
 - Simple, readable codebase for rapid prototyping.
 - Responsive controls and smooth scrolling.
 - Easy to extend with new features and assets.
-- No game state in modules: a `World` (`ecs/world.ts`) owns one level's component stores, entity ids, projectile pool and width, and systems take it as an argument. `GameState.world` is the current one; a restart replaces it.
+- No game state in modules: a `World` (`ecs/world.ts`) owns one level's component stores, entity ids, projectile pool and width, and systems take it as an argument. `GameState.world` is the current one; restarting or changing level replaces it.
 
 ---
 
@@ -61,7 +63,7 @@ A simple sidescroller game rendered on an HTML canvas. The player runs, jumps an
 - **Sprite animation doesn't catch up after lag spikes**: `updateSpriteAnimation` subtracts one `frameDuration` per tick, so a large delta only advances one frame. The animation temporarily slows down instead of skipping ahead. Cosmetic-only impact.
 
 ### Low Priority (gameplay)
-- **Health pickup on the tick the player dies** would refill the bar behind "GAME OVER". Cannot happen in level 1, where the only health pickup is far from anything harmful.
+- **Health pickup on the tick the player dies** would refill the bar behind "GAME OVER". Not possible in the current levels, where health pickups are out of reach of walkers and spikes.
 
 ### Low Priority (code quality)
 - **`applyJoystickInput` in wrong module**: `input/touch.ts` contains both one-time setup (`setupTouchInput`) and per-frame logic (`applyJoystickInput`). The per-frame function belongs closer to the game loop, not in the setup module.

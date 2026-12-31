@@ -23,7 +23,7 @@ export function isAdvanceKey(phase: GamePhase, event: KeyPress): boolean {
 }
 
 // Handlers must read nested state, the World included, through `state`: a
-// restart replaces it.
+// new level replaces it.
 export function setupKeyboardInput(
   state: GameState,
   actions: ScreenActions,

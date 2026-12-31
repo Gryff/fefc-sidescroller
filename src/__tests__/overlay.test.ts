@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FIRE_BUTTON, JOYSTICK, OVERLAY } from "../config";
+import { FIRE_BUTTON, JOYSTICK, LEVELS, OVERLAY } from "../config";
 import { World } from "../ecs/world";
 import { createGameState, endGame } from "../game-state";
 import {
@@ -12,12 +12,16 @@ import {
 } from "../rendering/overlay";
 import type { GameState } from "../types";
 
-function stateIn(screen: "start" | "paused" | "won" | "lost"): GameState {
+const SCREENS = ["start", "paused", "cleared", "won", "lost", "failed"] as const;
+
+function stateIn(screen: (typeof SCREENS)[number]): GameState {
   if (screen === "start" || screen === "paused") {
     return createGameState(new World(3200), screen);
   }
-  const state = createGameState(new World(3200));
-  endGame(state, screen);
+  const level = screen === "won" ? LEVELS.length - 1 : 0;
+  const state = createGameState(new World(3200), "playing", { level, score: 0 });
+  endGame(state, screen === "lost" ? "lost" : "won");
+  state.loadFailed = screen === "failed";
   return state;
 }
 
@@ -27,7 +31,6 @@ function screenOf(name: Parameters<typeof stateIn>[0], touch = true): Screen {
   return screen;
 }
 
-const SCREENS = ["start", "paused", "won", "lost"] as const;
 const SIZES = [
   [320, 568],
   [568, 320],
@@ -51,21 +54,32 @@ describe("currentScreen", () => {
   it.each([
     ["start", "FEFC SIDESCROLLER", "START"],
     ["paused", "PAUSED", "RESUME"],
-    ["won", "YOU WIN!", "RESTART"],
+    ["cleared", "LEVEL 1 CLEAR!", "NEXT LEVEL"],
+    ["failed", "LEVEL 1 CLEAR!", "NEXT LEVEL"],
+    ["won", "YOU WIN!", "PLAY AGAIN"],
     ["lost", "GAME OVER", "RESTART"],
   ] as const)("has a title and button for %s", (name, title, button) => {
     expect(screenOf(name)).toMatchObject({ title, button });
-    expect(screenOf(name, false)).toMatchObject({ title, button: null });
+    expect(screenOf(name, false)).toMatchObject({ title, button });
   });
 
-  it("keeps the outcome while restarting", () => {
+  it("keeps the outcome while loading", () => {
     const state = stateIn("lost");
     state.score = 30;
-    state.phase = "restarting";
+    state.phase = "loading";
     expect(currentScreen(state, true)).toMatchObject({
       title: "GAME OVER",
       lines: ["Score: 30"],
+      hint: "Loading...",
     });
+  });
+
+  it("says when the next level did not load", () => {
+    expect(screenOf("cleared").lines).toHaveLength(1);
+    expect(screenOf("failed").lines).toEqual([
+      "Score: 0",
+      "The level did not load. Try again.",
+    ]);
   });
 
   it.each(["start", "paused"] as const)("explains every control on %s", (name) => {
@@ -74,7 +88,7 @@ describe("currentScreen", () => {
       expect(keys).toContain(word);
     }
     const touch = screenOf(name).lines.join("\n");
-    for (const word of ["Joystick", "FIRE", "Pause", "sound"]) {
+    for (const word of ["Joystick", "FIRE", "Pause", "Sound", "WASD", "Space", "Esc"]) {
       expect(touch).toContain(word);
     }
   });
@@ -122,13 +136,21 @@ describe("overlayLayout", () => {
       }
       expect(lineYs).toHaveLength(screen.lines.length);
       expect(bottom).toBeLessThanOrEqual(height);
-      if (screen.button) expect(button.y).toBeGreaterThanOrEqual(bottom);
+      expect(button.y).toBeGreaterThanOrEqual(bottom);
     }
   });
 
   it("keeps the button on screen in a window too short for the text", () => {
     const { button } = overlayLayout(568, 230, screenOf("start"));
     expect(button.y + button.height).toBeLessThanOrEqual(230);
+  });
+
+  it.each(cases)("keeps the %s button on screen without touch at %ix%i", (name, width, height) => {
+    const { button } = overlayLayout(width, height, screenOf(name, false));
+
+    expect(button.x).toBeGreaterThanOrEqual(0);
+    expect(button.x + button.width).toBeLessThanOrEqual(width);
+    expect(button.y + button.height).toBeLessThanOrEqual(height);
   });
 
   it.each(cases)("keeps the %s button on screen and clear of the controls at %ix%i", (name, width, height) => {

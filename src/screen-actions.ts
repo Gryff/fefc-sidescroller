@@ -1,10 +1,11 @@
 import type { GameAudio } from "./audio";
 import type { World } from "./ecs/world";
-import { pauseGame, restartGame } from "./game-state";
+import { enterNextLevel, pauseGame } from "./game-state";
 import type { GameState } from "./types";
 
 export interface ScreenActions {
-  // What the current screen offers: start, resume or restart.
+  // What the current screen offers: start, resume, restart or
+  // the next level.
   advance(): void;
   // Does nothing unless the game is being played.
   pause(): void;
@@ -15,7 +16,7 @@ export interface ScreenActions {
 export function createScreenActions(
   state: GameState,
   audio: GameAudio,
-  buildWorld: () => Promise<World>,
+  buildLevel: (level: number) => Promise<World>,
 ): ScreenActions {
   function pause(): void {
     if (state.phase !== "playing") return;
@@ -23,9 +24,9 @@ export function createScreenActions(
     audio.suspend();
   }
 
-  async function restart(): Promise<void> {
-    await restartGame(state, buildWorld);
-    // Not "playing" if the restart failed.
+  async function leaveEndScreen(): Promise<void> {
+    await enterNextLevel(state, buildLevel);
+    // Not "playing" if the load failed.
     if (state.phase !== "playing") return;
     audio.playMusic("level");
     // The player may have left while the level was built.
@@ -45,7 +46,7 @@ export function createScreenActions(
           break;
         case "won":
         case "lost":
-          void restart();
+          void leaveEndScreen();
           break;
       }
     },

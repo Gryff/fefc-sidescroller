@@ -50,8 +50,8 @@ export type ComponentStores = {
 // World y is relative to the ground: entities on the ground rest at y = 0, and
 // negative is up. Only drawing knows where the ground is on the screen.
 
-// One level and everything in it. A restart builds a new one, so nothing may
-// hold on to a World or its stores between ticks: read `state.world`.
+// One level and everything in it. Every start of a level builds a new one, so
+// nothing may hold on to a World or its stores between ticks: read `state.world`.
 export class World {
   readonly width: number;
   readonly stores: ComponentStores = {

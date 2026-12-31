@@ -9,6 +9,7 @@ import {
   PAUSE_BUTTON,
 } from "../config";
 import type { World } from "../ecs/world";
+import { isRunning } from "../game-phase";
 import type { GameAssets, GameContext, GameState } from "../types";
 import { currentScreen, drawOverlay, pauseButtonRect } from "./overlay";
 
@@ -16,6 +17,7 @@ function drawSprite(
   ctx: CanvasRenderingContext2D,
   world: World,
   entityId: EntityId,
+  blinks = false,
 ): void {
   const { invulnerable, position, sprite } = world.stores;
   const spriteData = sprite[entityId];
@@ -39,9 +41,10 @@ function drawSprite(
   ctx.save();
 
   // Blink while invulnerable: hide the sprite every other interval so the
-  // post-hit immunity window reads as a strobe.
+  // post-hit immunity window reads as a strobe. Not while the timer stands
+  // still, or a pause could keep the sprite hidden.
   const iframes = invulnerable[entityId];
-  if (iframes) {
+  if (iframes && blinks) {
     const visible =
       Math.floor(iframes.remaining / INVULNERABILITY.blinkIntervalMs) % 2 === 0;
     if (!visible) {
@@ -169,7 +172,7 @@ export function render(
   ctx.restore();
 
   for (const id of world.query("playerTag", "sprite")) {
-    drawSprite(ctx, world, id);
+    drawSprite(ctx, world, id, isRunning(state.phase));
   }
   for (const id of world.query("enemyTag")) {
     if (id in sprite) {
@@ -254,25 +257,26 @@ export function render(
   ctx.strokeStyle = "#000000";
   ctx.fillStyle = "#ffd84d";
   const scoreText = `Score: ${state.score}`;
-  ctx.strokeText(scoreText, 16, 16);
-  ctx.fillText(scoreText, 16, 16);
+  // Squeezed if it would reach the pause button.
+  const pause = pauseButtonRect(view.width);
+  const maxWidth = pause.x - 16 - 8;
+  ctx.strokeText(scoreText, 16, 16, maxWidth);
+  ctx.fillText(scoreText, 16, 16, maxWidth);
   ctx.restore();
 
   // Pause button
-  if (isTouchDevice) {
-    const { x, y, width, height } = pauseButtonRect(view.width);
-    ctx.save();
-    ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
-    ctx.fillRect(x, y, width, height);
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x + 1, y + 1, width - 2, height - 2);
-    ctx.fillStyle = "#ffffff";
-    const bar = PAUSE_BUTTON.size / 8;
-    ctx.fillRect(x + 2.5 * bar, y + 2 * bar, bar, 4 * bar);
-    ctx.fillRect(x + 4.5 * bar, y + 2 * bar, bar, 4 * bar);
-    ctx.restore();
-  }
+  const { x, y, width, height } = pause;
+  ctx.save();
+  ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
+  ctx.fillRect(x, y, width, height);
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x + 1, y + 1, width - 2, height - 2);
+  ctx.fillStyle = "#ffffff";
+  const bar = PAUSE_BUTTON.size / 8;
+  ctx.fillRect(x + 2.5 * bar, y + 2 * bar, bar, 4 * bar);
+  ctx.fillRect(x + 4.5 * bar, y + 2 * bar, bar, 4 * bar);
+  ctx.restore();
 
   // Start, pause, win or lose screen, on top of everything
   const screen = currentScreen(state, isTouchDevice);

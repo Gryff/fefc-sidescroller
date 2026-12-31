@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import { describe, expect, it } from "vitest";
+import { LEVELS } from "../config";
 import { parseLevel } from "../level/level-parser";
 import type { LevelData } from "../level/level-schema";
 
@@ -146,5 +147,17 @@ describe("parseLevel", () => {
     ).toThrow(
       'entities[2].patrol.speed must be a finite number above 0, got "fast"',
     );
+  });
+});
+
+describe("LEVELS", () => {
+  it("lists every level file once", () => {
+    const paths = Object.keys(files).map((file) => file.replace("../../public", ""));
+    expect([...LEVELS].sort()).toEqual(paths.sort());
+  });
+
+  it.each(LEVELS)("%s can be won: it has one boss", (path) => {
+    const { entities } = parseLevel(files[`../../public${path}`]);
+    expect(entities.filter((e) => e.type === "boss")).toHaveLength(1);
   });
 });

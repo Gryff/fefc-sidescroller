@@ -50,13 +50,13 @@ Music is one channel: starting a track fades out the previous one over 150 ms.
 
 | Track | When | Loops | Volume |
 |---|---|---|---|
-| `level` | leaving the start screen, and after a successful restart (from the beginning) | yes | 0.4 |
+| `level` | leaving the start screen, and at the start of every level or restart (from the beginning) | yes | 0.4 |
 | `won` | win | no, then silence | 0.4 |
 | `lost` | loss | no, then silence | 0.45 |
 
 - The jingles are tracks, not effects, so an early restart cuts them off instead of playing the level music over them.
 - Restart has no sound of its own; the music starting again is the feedback.
-- If a restart fails, the overlay returns and the music stays off.
+- If a restart or the next level fails to load, the overlay returns and the music stays off.
 
 ## Design
 
@@ -162,7 +162,7 @@ Volumes were balanced by measurement, not by ear.
 - **`src/game-loop.ts`**: play the sounds of the tick's events in one place, each at most once per tick, and call `audio.playMusic(outcome)` next to `endGame` (track names match the outcomes). `updateMovement` in `src/systems/movement.ts` calls `updateLanding` after `resolveWorldGround`.
 - **`src/main.ts`**:
   - Call `loadAssets()`, then `createAudio()` and `setupAudioControls`, then set up the input. By then every image has loaded, so slow sounds cannot hold it up.
-- **`src/screen-actions.ts`**: `playMusic("level")` on start, and after `restartGame` resolves if `state.phase === "playing"`. `suspend()` on pause and `resume()` on resuming.
+- **`src/screen-actions.ts`**: `playMusic("level")` on start, and after `enterNextLevel` resolves if `state.phase === "playing"`. `suspend()` on pause and `resume()` on resuming.
 - **`index.html`**: `<button id="soundButton" type="button" tabindex="-1">`, fixed at the top right, at least 44 px high, with `touch-action: manipulation`.
 
 ## Tests (vitest, no DOM)

@@ -1,5 +1,6 @@
 import { OVERLAY, PAUSE_BUTTON } from "../config";
-import type { GameContext, GameState } from "../types";
+import { isLastLevel } from "../game-state";
+import type { GameContext, GameOutcome, GameState } from "../types";
 
 export interface ButtonRect {
   x: number;
@@ -15,20 +16,21 @@ export interface Screen {
   titleColor: string;
   lines: string[];
   hint: string;
-  button: string | null; // only on touch devices
+  button: string;
 }
 
 const KEY_CONTROLS = [
   "Move: arrow keys or A and D",
   "Jump: up arrow or W",
   "Shoot: Space",
-  "Pause: P or Esc",
-  "Sound: M",
+  "Pause: P or Esc. Sound: M",
 ];
+// A laptop with a touchscreen is a touch device too, so the keys are named. Only
+// three lines fit above the button on a small phone held sideways.
 const TOUCH_CONTROLS = [
-  "Joystick: move, push up to jump",
-  "FIRE: shoot",
-  "Pause and sound: top right",
+  "Joystick: move, jump. FIRE: shoot",
+  "Keys: arrows, WASD. Space: shoot",
+  "Pause: P or Esc. Sound: M",
 ];
 
 // The screen to show, or null during play.
@@ -37,42 +39,61 @@ export function currentScreen(
   isTouchDevice: boolean,
 ): Screen | null {
   const { phase, outcome, score } = state;
+  const { titleColor, lostColor } = OVERLAY;
   const controls = isTouchDevice ? TOUCH_CONTROLS : KEY_CONTROLS;
   if (phase === "start") {
     return {
       title: "FEFC SIDESCROLLER",
-      titleColor: OVERLAY.titleColor,
+      titleColor,
       lines: controls,
       hint: isTouchDevice
         ? "Tap START or press Enter"
         : "Press Enter or Space to start",
-      button: isTouchDevice ? "START" : null,
+      button: "START",
     };
   }
   if (phase === "paused") {
     return {
       title: "PAUSED",
-      titleColor: OVERLAY.titleColor,
+      titleColor,
       lines: controls,
       hint: isTouchDevice
         ? "Tap RESUME or press Enter"
         : "Press P or Enter to resume",
-      button: isTouchDevice ? "RESUME" : null,
+      button: "RESUME",
     };
   }
   if (outcome) {
-    const won = outcome === "won";
+    const { title, button, keyHint } = endScreen(state, outcome);
+    const hint = isTouchDevice
+      ? `Tap ${button} or press Enter`
+      : `Press Enter ${keyHint}`;
     return {
-      title: won ? "YOU WIN!" : "GAME OVER",
-      titleColor: won ? OVERLAY.titleColor : OVERLAY.lostColor,
-      lines: [`Score: ${score}`],
-      hint: isTouchDevice
-        ? "Tap RESTART or press Enter"
-        : "Press Enter to restart",
-      button: isTouchDevice ? "RESTART" : null,
+      title,
+      titleColor: outcome === "won" ? titleColor : lostColor,
+      lines: [
+        `Score: ${score}`,
+        ...(state.loadFailed ? ["The level did not load. Try again."] : []),
+      ],
+      hint: phase === "loading" ? "Loading..." : hint,
+      button,
     };
   }
   return null;
+}
+
+function endScreen(state: GameState, outcome: GameOutcome) {
+  if (outcome === "lost") {
+    return { title: "GAME OVER", button: "RESTART", keyHint: "to restart" };
+  }
+  if (isLastLevel(state)) {
+    return { title: "YOU WIN!", button: "PLAY AGAIN", keyHint: "to play again" };
+  }
+  return {
+    title: `LEVEL ${state.level + 1} CLEAR!`,
+    button: "NEXT LEVEL",
+    keyHint: "for the next level",
+  };
 }
 
 export interface OverlayLayout {
@@ -88,7 +109,7 @@ export interface OverlayLayout {
 export function overlayLayout(
   width: number,
   height: number,
-  { title, lines, button }: Screen,
+  { title, lines }: Screen,
 ): OverlayLayout {
   const { gap, lineHeight } = OVERLAY;
   const centerX = width / 2;
@@ -98,8 +119,8 @@ export function overlayLayout(
     (width - 2 * OVERLAY.sideMargin) / (title.length * OVERLAY.titleCharWidth),
   );
   const linesHeight = lines.length * lineHeight;
-  const buttonSpace = button ? gap + OVERLAY.buttonHeight : 0;
-  const total = titleSize + gap + linesHeight + gap + lineHeight + buttonSpace;
+  const total =
+    titleSize + gap + linesHeight + gap + lineHeight + gap + OVERLAY.buttonHeight;
 
   // Centred, but below the buttons at the top. In a very short window, keeping
   // the button on screen matters more.
@@ -160,15 +181,13 @@ export function drawOverlay(gameCtx: GameContext, screen: Screen): void {
   ctx.font = `bold ${OVERLAY.textSize}px sans-serif`;
   ctx.fillText(screen.hint, centerX, layout.hintY);
 
-  if (screen.button) {
-    ctx.fillStyle = OVERLAY.buttonColor;
-    ctx.fillRect(button.x, button.y, button.width, button.height);
-    ctx.strokeStyle = OVERLAY.textColor;
-    ctx.lineWidth = 3;
-    ctx.strokeRect(button.x, button.y, button.width, button.height);
-    ctx.font = `bold ${OVERLAY.buttonTextSize}px sans-serif`;
-    ctx.fillStyle = OVERLAY.textColor;
-    ctx.fillText(screen.button, centerX, button.y + button.height / 2);
-  }
+  ctx.fillStyle = OVERLAY.buttonColor;
+  ctx.fillRect(button.x, button.y, button.width, button.height);
+  ctx.strokeStyle = OVERLAY.textColor;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(button.x, button.y, button.width, button.height);
+  ctx.font = `bold ${OVERLAY.buttonTextSize}px sans-serif`;
+  ctx.fillStyle = OVERLAY.textColor;
+  ctx.fillText(screen.button, centerX, button.y + button.height / 2);
   ctx.restore();
 }

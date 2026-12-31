@@ -51,10 +51,10 @@ describe("screen actions", () => {
     expect(calls).toEqual(["level", "suspend", "resume"]);
   });
 
-  it.each(["won", "lost"] as const)("restarts from %s", async (phase) => {
+  it.each(["won", "lost"] as const)("enters the next level from %s", async (phase) => {
     state.phase = phase;
     actions.advance();
-    expect(state.phase).toBe("restarting");
+    expect(state.phase).toBe("loading");
     actions.advance();
     await settle();
     expect(state.phase).toBe("playing");
@@ -106,7 +106,7 @@ describe("leaving the page", () => {
     expect(state.phase).toBe("playing");
   });
 
-  it.each(["start", "paused", "won", "lost", "restarting"] as const)(
+  it.each(["start", "paused", "won", "lost", "loading"] as const)(
     "leaves the %s screen alone",
     (phase) => {
       state.phase = phase;

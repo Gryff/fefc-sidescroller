@@ -5,7 +5,7 @@ description: Play the sidescroller in a real browser with Playwright to check th
 
 # Playtest the game
 
-Play with real key and touch events, on desktop and touch, through a win, a loss and a restart. Look at the screenshots. Unit tests (`npm test`) do not cover level design, or most of the event wiring and phase gating.
+Play with real key and touch events, on desktop and touch, through both levels, a loss and a restart. Look at the screenshots. Unit tests (`npm test`) do not cover level design, or most of the event wiring and phase gating.
 
 Keep scripts and screenshots out of the repo. Report problems you find; log ones that are not being fixed now under "To Fix" in `spec.md`.
 
@@ -27,14 +27,16 @@ On the dev server, `window.__game` is the live `GameState`: score, phase, camera
 
 ```js
 const state = () => page.evaluate(() => {
-  const { world, phase, score } = window.__game;
+  const { world, phase, score, level, entryScore } = window.__game;
   const s = world.stores;
   const at = (id) => ({ ...s.position[id], hp: s.health[id]?.current });
   const all = (store) => Object.keys(store).map(at);
   const [player] = Object.keys(s.playerTag);
   return {
-    phase, // "start", "playing", "paused", "won", "lost" or "restarting"
+    phase, // "start", "playing", "paused", "won", "lost" or "loading"
     score,
+    level, // 0 for level 1
+    entryScore, // a loss goes back to it
     me: at(player),
     onGround: player in s.grounded,
     anim: s.sprite[player].currentAnimation,
@@ -42,15 +44,18 @@ const state = () => page.evaluate(() => {
     walkers: all(s.patrolAI),
     spikes: all(s.obstacleTag),
     pickups: all(s.pickupTag),
+    platforms: all(s.solid), // add the collider size to know the edges
   };
 });
 ```
 
-`page.goto` returns before the game has loaded, so wait for `window.__game` first. The game opens on its start screen: press Enter, or tap START. A restart goes straight into play. A restart replaces `world`, so read it from `__game` each time.
+`page.goto` returns before the game has loaded, so wait for `window.__game` first. The game opens on its start screen: press Enter, or tap START. A restart or the next level goes straight into play and replaces `world`, so read it from `__game` each time.
+
+To go straight to level 2, set `__game.phase` and `__game.outcome` to `"won"` in level 1, then press Enter.
 
 World y is 0 for an entity on the ground and negative above it, at any window size.
 
-To test a slow or failed restart, wrap `HTMLImageElement.prototype.decode` in `addInitScript` and make it wait or throw.
+To test a slow or failed next level, hold or abort `**/levels/level-2.json` with `page.route` (each file is fetched once). For a restart, wrap `HTMLImageElement.prototype.decode` in `addInitScript` and make it wait or throw.
 
 To check that a refactor changes nothing, replace `requestAnimationFrame` in `addInitScript` and call the frames yourself with fixed times. The same bot then gives the same run in two versions, so states and `canvas.toDataURL()` can be compared exactly.
 
@@ -63,6 +68,16 @@ Poll about every 12 ms while holding right. This wins in about 20 s.
 - **Enemies:** fire every 220 ms when one is within 450 px. Stop 260 px away, but only on the ground, at the enemy's height. From the last platform, shots pass over the boss.
 - **Always set a time limit**, about 30 s, so a stuck bot ends quickly.
 - Holding right and nothing else dies in about 11 s: a quick way to reach GAME OVER.
+
+## A bot that wins level 2
+
+The rules above, plus these. It wins in about 26 s with at most two hits, taken by dropping into a pit just as its walker comes close.
+
+- **Platforms:** with spikes in the gap ahead, jump in the last 20 px of the platform. Ignore spikes and pickups otherwise.
+- **Blocks and walls:** on the ground or a step, jump when one is 22 to 80 px ahead.
+- **Vertical walkers:** if one is in the gap, wait 25 px before the edge and fire until it is dead. They are only hit while level with the player.
+- **Boss:** stop near the end of the platform at x 3910 and fire. Shots from the ground pass under it.
+- To lose, stop in the first spike bed (x 660 to 1460).
 
 ## Touch
 

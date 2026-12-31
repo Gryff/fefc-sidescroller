@@ -7,7 +7,7 @@ import {
 } from "../config";
 import { World } from "../ecs/world";
 import { startGameLoop } from "../game-loop";
-import { createGameState, pauseGame, restartGame } from "../game-state";
+import { createGameState, pauseGame, enterNextLevel } from "../game-state";
 import { setupKeyboardInput } from "../input/keyboard";
 import { render } from "../rendering/renderer";
 import { computeView } from "../rendering/view";
@@ -182,15 +182,15 @@ describe("game loop sounds", () => {
     expect(playMusic.mock.calls).toEqual([["lost"]]);
   });
 
-  it("is silent while restarting", () => {
+  it("is silent while loading", () => {
     input[playerId].up = true;
-    state.phase = "restarting";
+    state.phase = "loading";
     tick(5);
     expect(sounds()).toEqual([]);
   });
 });
 
-describe.each(["start", "paused", "restarting"] as const)("game loop while %s", (phase) => {
+describe.each(["start", "paused", "loading"] as const)("game loop while %s", (phase) => {
   it("keeps drawing the level, which stands still", () => {
     velocity[playerId].x = 3;
     input[playerId].right = true;
@@ -417,7 +417,7 @@ describe("firing", () => {
       tick(5);
       expect(shots()).toBe(1);
 
-      await restartGame(state, () => {
+      await enterNextLevel(state, () => {
         press("Space", true); // still held while the level loads
         const next = new World(3200);
         spawnPlayer(next);

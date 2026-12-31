@@ -55,7 +55,7 @@ All added, in `src/components/components.ts`:
 
 ## Level JSON Format
 
-What the loader accepts today, with one example of each entity type. The types are in `src/level/level-schema.ts`, and the full level is `public/levels/level-1.json`.
+What the loader accepts today, with one example of each entity type. The types are in `src/level/level-schema.ts`, and the full levels are in `public/levels`.
 
 ```json
 {
@@ -101,13 +101,25 @@ Differences from the original proposal:
 - Every field is required and checked when the file loads (`src/level/level-parser.ts`). A bad one stops the load with an error naming it, such as `entities[3].patrol.speed`. Sizes, health, damage, values, patrol range and speed must be above 0.
 - A walker with `direction` `up` or `down` floats: it is not affected by gravity, and patrols `range` above and below its `y`.
 
+### Making a level fair
+
+Measured in the browser; the player jumps about 138 high and 144 far. The playtest skill shows how to measure.
+
+- **Platform to platform:** gaps of 100 to 120 are clearable from most of the last 55 px before the edge.
+- **Height:** a platform top at -80 is reachable from the ground (-97 is the most that fits on screen).
+- **Single spike:** at least 95 between a platform's end and the spike's centre, and 70 between the spike's centre and the next platform.
+- **Blocks and walls:** a platform with `height` 64 minus its top, reaching down to the visible floor at 64.
+- **Vertical walkers:** keep `y` plus `range` below 0, or they sink into the ground, and leave 30 px or more beside them in a gap.
+- **Walkers near walls:** leave a gap of 50 px or more, both for a landing and because a walker pushed against a platform never turns.
+- **Phones held upright** show only about 250 px ahead of the player, so keep bosses and guards that close to where they are fought.
+
 ### Key Design Decisions
 
 - **Flat entity array** — every entity in the level is one object. No nested sections. Easy to iterate, easy to add new types.
 - **`type` discriminator** — the loader switches on `type` to decide which components to attach.
 - **World coordinates** — `x` is in world space, not screen space. `y` is relative to the ground.
 - **Minimal but extensible** — platforms are just `x, y, width, height`. Enemies have `patrol` config. Pickups have `subtype` + `value`. Boss has sprite info. Each type carries only the fields it needs.
-- **One level = one file** — `public/levels/level-1.json`. Future levels are just more files.
+- **One level = one file** — `public/levels/level-1.json` and so on. Add a new one to `LEVELS` in `src/config.ts`.
 
 ---
 
@@ -153,7 +165,7 @@ Collectible items that the player walks over.
 
 ### Boss
 
-Special enemy at the end of the level. Has more health than a walker (10 against 2 in level 1) and deals the same damage. It uses the `blackledge` sprite, stands still, and loses health when hit by projectiles. Killing it wins the game.
+Special enemy at the end of the level. Has more health than a walker (10 against 2 in level 1) and deals the same damage. It uses the `blackledge` sprite, stands still, and loses health when hit by projectiles. Killing it clears the level.
 
 - Components: same as enemy + `BossTag`, without `Velocity` and `PatrolAI`
 - `sprite-animation.ts` animates it (one looping row, `frameCount` from the level), `health-damage.ts` handles projectile hits
@@ -189,7 +201,7 @@ Built in layers, each one testable independently:
 5. ~~**Enemies** — Walker enemies with patrol AI, spawned from level data. Take damage from projectiles, deal contact damage.~~ ✅ Done (component-driven contact damage via `Damage`; walker uses asset-pack character sprites rather than a colored rect)
 6. ~~**Obstacles** — Static hazards loaded from level data that deal damage.~~ ✅ Done (floor spikes)
 7. **Pickups** — Health and power-up items scattered through the level. Coins and health ✅ done; speed and damage power-ups not built.
-8. ~~**Level completion** — Boss death triggers win state.~~ ✅ Done (see `meta/plans/game-states.md`). A level without a boss cannot be won, and there is no next level yet.
+8. ~~**Level completion** — Boss death triggers win state.~~ ✅ Done (see `meta/plans/game-states.md`). A level without a boss cannot be won. The next level follows (`enterNextLevel` in `src/game-state.ts`).
 
 ---
 

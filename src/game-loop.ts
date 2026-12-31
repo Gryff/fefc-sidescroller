@@ -1,7 +1,7 @@
 import type { GameAssets, GameContext, GameState } from "./types";
 import { soundFor } from "./game-events";
 import type { GameEvent } from "./game-events";
-import { isGameOver, resolveOutcome } from "./game-phase";
+import { isRunning, resolveOutcome } from "./game-phase";
 import { endGame } from "./game-state";
 import { applyJoystickInput } from "./input/touch";
 import { render } from "./rendering/renderer";
@@ -97,11 +97,11 @@ export function startGameLoop(
       const delta =
         lastTimestamp != null ? Math.min(ts - lastTimestamp, MAX_DELTA_MS) : 0;
 
-      if (state.phase === "playing" || isGameOver(state.phase)) {
+      if (isRunning(state.phase)) {
         update(delta, gameCtx, state);
       } else {
-        // The level stands still before the start, while paused, and until a
-        // restart is ready. Only the window can change, which moves the camera's
+        // The level stands still before the start, while paused, and until
+        // the next level is ready. Only the window can change, which moves the camera's
         // limits.
         updateCamera(state.world, state.camera, gameCtx.view.worldWidth);
       }

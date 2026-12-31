@@ -1,3 +1,4 @@
+import { LEVELS } from "./config";
 import type { World } from "./ecs/world";
 import { isGameOver } from "./game-phase";
 import { setAnimation } from "./systems/sprite-animation";
@@ -23,9 +24,15 @@ function releasedControls(): { joystick: JoystickState; fireButton: FireButtonSt
   };
 }
 
+interface LevelEntry {
+  level: number;
+  score: number;
+}
+
 export function createGameState(
   world: World,
   phase: GamePhase = "playing",
+  { level, score }: LevelEntry = { level: 0, score: 0 },
 ): GameState {
   return {
     world,
@@ -39,7 +46,10 @@ export function createGameState(
     ...releasedControls(),
     phase,
     outcome: null,
-    score: 0,
+    loadFailed: false,
+    level,
+    score,
+    entryScore: score,
   };
 }
 
@@ -77,23 +87,39 @@ export function pauseGame(state: GameState): void {
   dropInput(state);
 }
 
-// `buildWorld` builds the level again. The old World stays in place until the new
-// one is ready, so a failure loses nothing. The phase changes synchronously, so a
-// second call while the first is still building does nothing.
-export async function restartGame(
+export function isLastLevel({ level }: GameState): boolean {
+  return level === LEVELS.length - 1;
+}
+
+// Where the end screen leads: a loss repeats the level, a win goes to the next
+// one, and winning the last one starts the game again.
+function nextEntry(state: GameState, outcome: GameOutcome): LevelEntry {
+  if (outcome === "lost") return { level: state.level, score: state.entryScore };
+  if (isLastLevel(state)) return { level: 0, score: 0 };
+  return { level: state.level + 1, score: state.score };
+}
+
+// Leaves the end screen. The old World stays in place until the new one is
+// built, so a failure loses nothing and can be tried again. The phase changes
+// synchronously, so a second call while the first is still building does nothing.
+export async function enterNextLevel(
   state: GameState,
-  buildWorld: () => Promise<World>,
+  buildLevel: (level: number) => Promise<World>,
 ): Promise<void> {
   const outcome = state.phase;
   if (!isGameOver(outcome)) return;
 
-  state.phase = "restarting";
+  const entry = nextEntry(state, outcome);
+  state.phase = "loading";
+  state.loadFailed = false;
   try {
+    const world = await buildLevel(entry.level);
     // Replaces the World and the nested objects, so nothing may hold on to the
     // old ones.
-    Object.assign(state, createGameState(await buildWorld()));
+    Object.assign(state, createGameState(world, "playing", entry));
   } catch (error) {
-    console.error("Restart failed", error);
+    console.error("Could not load the level", error);
     state.phase = outcome;
+    state.loadFailed = true;
   }
 }

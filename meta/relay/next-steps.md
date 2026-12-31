@@ -29,7 +29,7 @@ Make the game fair, playable on a phone, and more than one level long. Working o
 | 4 | Level parser | done |
 | 5 | `World` class | done |
 | 6 | Start menu, pause, controls shown | done |
-| 7 | Level progression and level 2 | todo |
+| 7 | Level progression and level 2 | done |
 | 8 | Speed and damage power-ups | todo |
 | 9 | Saved high score | todo |
 | 10 | Independent review and full playtest | todo |
@@ -70,15 +70,10 @@ Fresh eyes on the whole diff against `origin/main`, then a full browser playtest
 ## Open issues
 - A turn and a shot pressed between the same two ticks fire in the old direction (from `ecs-cleanup.md`).
 - Nobody has listened to the audio, or tried a real phone, Safari or Firefox. Only the user can.
-- The second spike in level 1 (x 1450) cannot be cleared by a running jump from the platform before it (0 of 19): the player must drop to the ground first. Moving the spike or platform would fix it (leg 7).
+- Nothing on screen says which level is being played, except the "LEVEL 1 CLEAR!" screen (leg 7).
 - The coins at x 850 and x 1600 can in practice only be taken by turning back, as each floats over a platform just after a spike (leg 1 log).
 - The background strip has visible seams where its three pictures meet (seen in leg 2, not new).
-- A level file that fails to load leaves an empty page with the error only in the browser console (leg 4; the retry is in leg 7).
 - A patrolling walker pushed against a platform never turns round, and a vertical one whose range passes y 0 sinks into the ground. Neither is rejected when a level loads (leg 4, found by reading the code).
-- A laptop with a touchscreen counts as a touch device, so its screens show the touch hints and not the keys, although the keys work (leg 6).
-- A mouse cannot press the screen buttons or pause: the canvas only listens for touches and keys (leg 6; same as RESTART before).
-- If the game is paused in a hidden moment of the blink after a hit, the player stays invisible until it resumes (leg 6, found by reading the code).
-- At 320 px wide on touch, a score of 1000 or more would run into the pause button (leg 6, estimated).
 
 ## Leg log
 
@@ -153,3 +148,27 @@ Fresh eyes on the whole diff against `origin/main`, then a full browser playtest
 - **Verified in the browser:** desktop keys and emulated touch: start, pause in mid-air with keys or joystick held, every way to pause and resume, loss, win by a bot, restart, leaving during a slow restart, first gesture unlocking the sound, no shot or jump from the starting key or tap, and resizing on each screen. Real tab switch and real loss of window focus in headed Chromium. Looked at every screen at 1280x720, 320x568 and 568x320, desktop and touch; that showed button labels drawn in the button's own green, now fixed and tested. No page errors.
 - **Not verified:** real phones, Safari, Firefox, and how it sounds. Leaving during a restart used a faked `document.hasFocus`.
 - **Next runner (leg 7):** for a new screen, add a phase, return a `Screen` from `currentScreen` and add a case to `advance()`. TypeScript does not notice a missing case in either. `overlay.test.ts` checks that screens fit: add the new ones to `SCREENS`. Four lines of text with a button still fit at 568x320, five do not. A load failure happens before `GameState` exists today, so `main.ts` must create the canvas, audio and input first. After any slow load, pause if the player has left, as `restart()` does.
+
+### Leg 7: levels
+- **Progression:** `LEVELS` in `config.ts` lists the files. `GameState` has `level`, `entryScore` and `loadFailed`. `restartGame` became `enterNextLevel(state, buildLevel)`: a loss repeats the level with its entry score, a win goes on with the score, the last win goes to level 1 with 0. The new World is fully built before the switch. Phase "restarting" is now "loading". Files are fetched once and kept.
+- **Load failures:** a failed next level or restart returns to the end screen with a message; pressing the button again retries. If the first load fails, `main.ts` shows a plain HTML screen (`#loadError` in `index.html`) with TRY AGAIN, which reloads the page.
+- **Small fixes:** buttons and the pause button are drawn on every device and work with a mouse (`input/screen-buttons.ts`, shared with touch). Touch screens also name the keys. The player only blinks while the level runs. A long score is squeezed before it reaches the pause button.
+- **Level 1:** the second spike moved from x 1450 to x 1405. Takeoff zone at a steady 60 fps, ground / platform: 31 / 34 px (was 29.5 / 0). In the browser, 3 px apart: 10/22 and 11/19.
+- **Level 2** (4500 wide, level 1 is 3200): two steps up; a spike bed crossed on four platforms with floating walkers in two of the gaps; two crossing walkers on open ground; two walled pits, with a walker in the first and a walker and a spike in the second; a second spike bed under a long patrolled bridge; a boss (16 health) on a pedestal, shot from the last platform while a floating guard gets in the way. Shots from the ground pass under the boss.
+- **Measured, level 2** (enemies removed; browser counts are takeoffs 3 px apart from the last 55 px, or 109 to 46 px before the pit spike):
+
+  | Jump | Browser | Zone at 60 fps |
+  |---|---|---|
+  | step 1, step 2 | 19/19, 19/19 | 120 px, 100 px |
+  | gaps from x 650, 880, 1100, 1360 | 19/19, 19/19, 18/19, 19/19 | 69, 86, 53, 62 px |
+  | pit walls | 19/19 (first and third) | 101 px each |
+  | pit spike | 10/22 | 29.5 px |
+  | gaps from x 3190, 3710 | 19/19, 19/19 | 79, 62 px |
+
+  At 30 and 144 fps and with 10% jitter, no zone fell below 50 px, except the pit spike (26.5). From anywhere on the ground in a gap, the player can jump back up, so a fall costs health but never traps. With its walker alive, a gap is clear for 47%, 60% and 61% of the time (periods 4.5, 3.3 and 4.5 s), and the walkers can be shot.
+- **Decisions:** the first-load failure uses HTML because nothing else exists yet and a reload retries everything; this leaves the audio order alone. The touch screens name the keys on phones too, rather than guess who has a keyboard; "push up to jump" became "move, jump" to keep three lines, as four hide the button in very short windows. Platforms stay at or below y -97, so no zoom change.
+- **Tests:** 545 (485 before). The assertions of the renamed function stayed, except that a win now leads to level 2 with its score, and a failed load also sets `loadFailed`. Thirteen deliberate breaks each made a test fail.
+- **Verified in the browser** at 1280x720 (keys, mouse on the buttons) and touch at 844x390, 390x844 and 568x320: start, pause and resume by button, win level 1, level 2 failing twice, a slow load with a second press, score kept and health full, loss in level 2 back to the entry score, win level 2, play again from 0. Level 2 takes a bot about 26 s, level 1 about 16 s. First-load failure and retry with a bad level file and a bad image, by key and tap. Production build starts. Looked at screenshots along the whole of level 2 at three sizes and at every end screen, and at 320x568 with a score of 9999.
+- **Last eight bot runs of level 2:** all won; three took one or two hits, each from dropping off a pit wall onto a walker that was close. A player can wait on the wall.
+- **Not verified:** real phones, other browsers, a real touchscreen laptop, and how hard level 2 feels to a person. A bot that wins says the level is possible, not that it is fun. The blink fix and the audio were not checked in the browser this time.
+- **Next runner (leg 8):** new timers belong in the World, so a level change clears them. Level 2's gaps are 100 to 120 px: at boosted speed check that a jump does not overshoot the next platform (120 to 180 wide) into the spikes. The playtest skill explains how to go straight to level 2 and what the bot needs there. A touch bot must allow 20 px at platform edges, or slow polling misses the jump. Fairness rules for new levels are in `level-design-research.md`.

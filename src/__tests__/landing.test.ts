@@ -6,7 +6,7 @@ import {
   LANDING,
 } from "../config";
 import { World } from "../ecs/world";
-import { createGameState, endGame, restartGame } from "../game-state";
+import { createGameState, endGame, enterNextLevel } from "../game-state";
 import { updateLanding } from "../systems/landing";
 import { updateMovement } from "../systems/movement";
 
@@ -128,7 +128,7 @@ describe("updateLanding air time", () => {
     expect(airborne[playerId].ms).toBeGreaterThan(LANDING.minAirMs);
     const state = createGameState(world);
     endGame(state, "lost");
-    await restartGame(state, () => Promise.resolve(new World(3200)));
+    await enterNextLevel(state, () => Promise.resolve(new World(3200)));
     expect(state.world.stores.airborne).toEqual({});
   });
 

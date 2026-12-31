@@ -34,7 +34,7 @@ export interface GameContext {
 }
 
 export type GameOutcome = "won" | "lost";
-export type GamePhase = "start" | "playing" | "paused" | GameOutcome | "restarting";
+export type GamePhase = "start" | "playing" | "paused" | GameOutcome | "loading";
 
 export interface GameState {
   world: World;
@@ -43,9 +43,12 @@ export interface GameState {
   joystick: JoystickState;
   fireButton: FireButtonState;
   phase: GamePhase;
-  // Set from the end until a restart is ready, so the overlay stays up.
+  // Set from the end until the next World is ready, so the overlay stays up.
   outcome: GameOutcome | null;
+  loadFailed: boolean; // the last try to leave the end screen
+  level: number; // index in LEVELS
   score: number;
+  entryScore: number; // when the level began. A loss goes back to it.
 }
 
 export interface GameAssets {

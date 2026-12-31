@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CHARACTER_ANIMATIONS } from "../config";
+import { CHARACTER_ANIMATIONS, LEVELS } from "../config";
 import { World } from "../ecs/world";
 import {
   createGameState,
   endGame,
   pauseGame,
-  restartGame,
+  enterNextLevel,
 } from "../game-state";
 import type { GameOutcome, GameState } from "../types";
 
@@ -123,7 +123,7 @@ describe("pauseGame", () => {
     expect(structuredClone({ ...state })).toEqual(expected);
   });
 
-  it.each(["start", "paused", "won", "lost", "restarting"] as const)(
+  it.each(["start", "paused", "won", "lost", "loading"] as const)(
     "does nothing while %s",
     (phase) => {
       const state = createGameState(world, phase);
@@ -133,15 +133,15 @@ describe("pauseGame", () => {
   );
 });
 
-describe("restartGame", () => {
-  it.each(["start", "playing", "paused", "restarting"] as const)("does nothing while %s", async (phase) => {
+describe("enterNextLevel", () => {
+  it.each(["start", "playing", "paused", "loading"] as const)("does nothing while %s", async (phase) => {
     const id = spawnPlayer();
     const state = createGameState(world);
     state.phase = phase;
     state.score = 30;
     const spy = vi.fn(buildWorld);
 
-    await restartGame(state, spy);
+    await enterNextLevel(state, spy);
 
     expect(spy).not.toHaveBeenCalled();
     expect(state.phase).toBe(phase);
@@ -150,7 +150,7 @@ describe("restartGame", () => {
     expect(id in world.stores.playerTag).toBe(true);
   });
 
-  it.each(["won", "lost"] as const)("resets everything from %s", async (outcome) => {
+  it.each(["won", "lost"] as const)("resets everything but the level and score from %s", async (outcome) => {
     spawnPlayer();
     enemyTag[world.createEntity()] = true;
     world.projectilePool.push(world.createEntity());
@@ -164,27 +164,28 @@ describe("restartGame", () => {
     state.fireButton = { touchId: 2, active: true };
     endGame(state, outcome);
 
-    await restartGame(state, buildWorld);
+    await enterNextLevel(state, buildWorld);
 
     expect(state.world).not.toBe(world);
-    expect(state).toEqual(createGameState(state.world));
+    const entry = outcome === "won" ? { level: 1, score: 50 } : { level: 0, score: 0 };
+    expect(state).toEqual(createGameState(state.world, "playing", entry));
     expect(Object.keys(state.world.stores.playerTag)).toEqual(["0"]);
     expect(state.world.stores.enemyTag).toEqual({});
     expect(state.world.projectilePool).toEqual([]);
   });
 
-  it("stays in restarting, with the old World, until the new one is ready", async () => {
+  it("stays in loading, with the old World, until the new one is ready", async () => {
     const state = endedState("lost");
     state.score = 30;
     const next = new World(3200);
     let finish = (): void => {};
-    const pending = restartGame(
+    const pending = enterNextLevel(
       state,
       () => new Promise<World>((resolve) => { finish = () => resolve(next); }),
     );
 
     await Promise.resolve();
-    expect(state.phase).toBe("restarting");
+    expect(state.phase).toBe("loading");
     expect(state.outcome).toBe("lost");
     expect(state.world).toBe(world);
     expect(state.score).toBe(30);
@@ -199,7 +200,7 @@ describe("restartGame", () => {
     const state = endedState("won");
     const spy = vi.fn(buildWorld);
 
-    await Promise.all([restartGame(state, spy), restartGame(state, spy)]);
+    await Promise.all([enterNextLevel(state, spy), enterNextLevel(state, spy)]);
 
     expect(spy).toHaveBeenCalledTimes(1);
     expect(Object.keys(state.world.stores.playerTag)).toHaveLength(1);
@@ -211,7 +212,7 @@ describe("restartGame", () => {
 
     for (let i = 0; i < 3; i++) {
       endGame(state, "lost");
-      await restartGame(state, buildWorld);
+      await enterNextLevel(state, buildWorld);
     }
 
     expect(Object.keys(state.world.stores.playerTag)).toHaveLength(1);
@@ -230,14 +231,76 @@ describe("restartGame", () => {
       return Promise.reject(new Error("decode failed"));
     };
 
-    await restartGame(state, failing);
+    await enterNextLevel(state, failing);
     expect(state.phase).toBe("won");
-    expect(state).toEqual(before);
+    expect(state).toEqual({ ...before, loadFailed: true });
     expect(state.world).toBe(world);
     expect(Object.keys(world.stores.playerTag)).toHaveLength(1);
 
-    await restartGame(state, buildWorld);
+    await enterNextLevel(state, buildWorld);
     expect(state.phase).toBe("playing");
     expect(Object.keys(state.world.stores.playerTag)).toHaveLength(1);
+  });
+});
+
+describe("levels and score", () => {
+  const LAST = LEVELS.length - 1;
+
+  // Ends the level with `score` and leaves the end screen.
+  async function finish(
+    state: GameState,
+    outcome: GameOutcome,
+    score: number,
+    build: (level: number) => Promise<World> = buildWorld,
+  ): Promise<void> {
+    state.score = score;
+    endGame(state, outcome);
+    await enterNextLevel(state, build);
+  }
+
+  it("goes through the levels with the score, then starts again from nothing", async () => {
+    const state = createGameState(world);
+    const build = vi.fn(buildWorld);
+    for (let level = 1; level <= LAST; level++) {
+      await finish(state, "won", level * 10, build);
+      expect(build).toHaveBeenLastCalledWith(level);
+      expect(state).toMatchObject({ level, score: level * 10, phase: "playing" });
+    }
+
+    await finish(state, "won", 500, build);
+    expect(build).toHaveBeenLastCalledWith(0);
+    expect(state).toMatchObject({ level: 0, score: 0, entryScore: 0 });
+  });
+
+  it("repeats the level after a loss, with the score it was entered with", async () => {
+    const state = createGameState(world);
+    await finish(state, "won", 40);
+    const build = vi.fn(buildWorld);
+    for (const score of [70, 40, 90]) {
+      await finish(state, "lost", score, build);
+      expect(build).toHaveBeenLastCalledWith(1);
+      expect(state).toMatchObject({ level: 1, score: 40 });
+    }
+  });
+
+  it.each([
+    ["won", { level: 1, score: 70 }],
+    ["lost", { level: 0, score: 0 }],
+  ] as const)("goes to the same place after failed loads when %s", async (outcome, entry) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const state = createGameState(world);
+    const failing = vi.fn(() => Promise.reject(new Error("offline")));
+    await finish(state, outcome, 70, failing);
+    await enterNextLevel(state, failing);
+    expect(state).toMatchObject({ level: 0, score: 70, loadFailed: true });
+    expect(failing.mock.calls).toEqual([[entry.level], [entry.level]]);
+
+    const retry = enterNextLevel(state, buildWorld);
+    expect(state.loadFailed).toBe(false);
+    await retry;
+    expect(state).toMatchObject({ ...entry, phase: "playing", loadFailed: false });
+
+    await finish(state, "lost", 999);
+    expect(state).toMatchObject(entry);
   });
 });
