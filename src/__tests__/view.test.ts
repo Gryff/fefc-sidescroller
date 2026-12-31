@@ -46,6 +46,7 @@ describe("computeView", () => {
         highestTop -
         jumpHeight -
         COLLIDER_SIZE.PLAYER.height -
+        COLLIDER_SIZE.PLAYER.feetBelow -
         HEALTH_BAR.marginAboveCollider -
         HEALTH_BAR.height;
       for (const height of [320, 390, 600, 720]) {

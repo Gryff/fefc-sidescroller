@@ -106,7 +106,8 @@ Differences from the original proposal:
 Measured in the browser; the player jumps about 138 high and 144 far. The playtest skill shows how to measure.
 
 - **Platform to platform:** gaps of 100 to 120 are clearable from most of the last 55 px before the edge.
-- **Height:** a platform top at -80 is reachable from the ground (-97 is the most that fits on screen).
+- **Height:** a platform top at -48 is reachable from the ground (-65 is the most that fits on screen). The visible floor is at 64, and a character on a platform has its feet on the top.
+- **Room below:** the player and walkers can pass under a platform whose underside is at -20 or higher (more negative).
 - **Single spike:** at least 95 between a platform's end and the spike's centre, and 70 between the spike's centre and the next platform.
 - **Blocks and walls:** a platform with `height` 64 minus its top, reaching down to the visible floor at 64.
 - **Vertical walkers:** keep `y` plus `range` below 0, or they sink into the ground, and leave 30 px or more beside them in a gap.
@@ -160,9 +161,9 @@ Collectible items that the player walks over.
 | `speed` | Player speed times 1.4 for `value` seconds, and until landing | ✅ Done |
 | `damage` | Shots fired in the next `value` seconds take 2 health instead of 1 | ✅ Done |
 
-- Components: `Position`, `Collider`, `Pickup`, `PickupTag`, and `Sprite` for coins
+- Components: `Position`, `Collider`, `Pickup`, `PickupTag`, drawn from their kind, without a `Sprite`
 - On overlap with player: apply effect, destroy entity
-- Coins are drawn with the donut sprite, the others as badges by `rendering/power-ups.ts`
+- Coins are drawn as gold coins, the others as badges, by `rendering/power-ups.ts`. Only shots use the donut sprite
 - `power-ups.ts` in `systems` counts the time down
 
 ### Boss

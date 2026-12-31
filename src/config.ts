@@ -32,7 +32,7 @@ export const PHYSICS = {
 export const VIEW = {
   groundOffset: 200, // from the bottom of the view up to world y = 0
   // The level is zoomed out if the window is shorter than this. Fits the health
-  // bar of a player jumping from the highest platform (top at y = -97).
+  // bar of a player jumping from the highest platform (top at y = -65).
   minWorldHeight: 510,
 } as const;
 
@@ -58,9 +58,9 @@ export const POWER_UPS = {
   flashMs: 125,
 } as const;
 
-// Colours and symbols of the pickups that are drawn as shapes. The coin is a
-// donut.
+// Pickups are drawn as shapes. Only the player's shots are donuts.
 export const PICKUP_COLORS = {
+  coin: "#ffc400",
   health: "#c62828",
   speed: "#1565c0",
   damage: "#e65100",
@@ -132,21 +132,20 @@ export const SPIKES = {
 } as const;
 
 export const PICKUP_VISUAL = {
-  sprite: "/sprites/donut.png",
-  frameWidth: 48,
-  frameHeight: 48,
-  scale: 1,
+  height: 48, // a little more than is drawn, so one on the floor hovers
   // Pickups use the same visible floor line as spikes: a JSON y of 0 rests the
-  // sprite bottom on the floor; negative y floats it above ground or a platform.
+  // pickup on the floor; negative y floats it above ground or a platform.
   floorOffset: 64,
   collider: { width: 40, height: 40, offsetX: 0, offsetY: 0 },
 } as const;
 
+// `feetBelow` reaches the bottom of the sprite, 64 px (player) and 48 px (walker)
+// below the position.
 export const COLLIDER_SIZE = {
-  PLAYER: { width: 40, height: 50, offsetX: 0, offsetY: 7 },
+  PLAYER: { width: 40, height: 50, offsetX: 0, offsetY: 7, feetBelow: 32 },
   BOSS: { width: 60, height: 100, offsetX: 0, offsetY: 14 },
   PROJECTILE: { width: 32, height: 32, offsetX: 0, offsetY: 0 },
-  WALKER: { width: 40, height: 40, offsetX: 0, offsetY: 0 },
+  WALKER: { width: 40, height: 40, offsetX: 0, offsetY: 0, feetBelow: 28 },
 } as const;
 
 export const HEALTH = {

@@ -24,10 +24,11 @@ let {
 const FRAME_MS = 1000 / 60;
 const PLATFORM_Y = -300;
 const PLATFORM_HEIGHT = 24;
-const { height, offsetY } = COLLIDER_SIZE.PLAYER;
+const { height, offsetY, feetBelow } = COLLIDER_SIZE.PLAYER;
 // Player position.y when standing on each surface.
 const ON_FLOOR = 0;
-const ON_PLATFORM = PLATFORM_Y - PLATFORM_HEIGHT / 2 - height / 2 - offsetY;
+const ON_PLATFORM =
+  PLATFORM_Y - PLATFORM_HEIGHT / 2 - height / 2 - offsetY - feetBelow;
 
 let playerId: number;
 

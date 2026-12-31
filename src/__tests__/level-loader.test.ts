@@ -16,7 +16,8 @@ vi.mock("../components/components", () => ({
     frameCount: 2,
     currentFrame: 0,
   }),
-  createAnimatedSprite: vi.fn().mockResolvedValue({
+  // A new one for each entity, as they set their own scale.
+  createAnimatedSprite: vi.fn().mockImplementation(() => Promise.resolve({
     image: {},
     width: 80,
     height: 64,
@@ -25,7 +26,7 @@ vi.mock("../components/components", () => ({
     animations: {},
     currentAnimation: "idle",
     animationElapsed: 0,
-  }),
+  })),
 }));
 
 function makeFixture(overrides: Partial<LevelData> = {}): LevelData {
@@ -213,7 +214,7 @@ describe("spawnLevel", () => {
       y:
         -120 +
         PICKUP_VISUAL.floorOffset -
-        (PICKUP_VISUAL.frameHeight * PICKUP_VISUAL.scale) / 2,
+        PICKUP_VISUAL.height / 2,
     });
     // Collectibles carry no health and are not solid.
     expect(health[pickupId]).toBeUndefined();
@@ -241,6 +242,31 @@ describe("spawnLevel", () => {
     const playerId = Number(Object.keys(playerTag)[0]);
     expect(position[playerId]).toEqual({ x: 200, y: -10 });
     expect(playerTag[playerId]).toBe(true);
+  });
+
+  it("lets the drawn feet of the player and walkers reach down to a platform", async () => {
+    const data = makeFixture({
+      entities: [
+        {
+          type: "enemy",
+          subtype: "walker",
+          x: 500,
+          y: 0,
+          health: 2,
+          damage: 1,
+          patrol: { range: 100, speed: 1, direction: "left" },
+        },
+      ],
+    });
+
+    const { collider, playerTag, patrolAI, sprite } = (await spawnLevel(data)).stores;
+
+    for (const id of [...Object.keys(playerTag), ...Object.keys(patrolAI)].map(Number)) {
+      const { height, offsetY, feetBelow } = collider[id];
+      const { height: frameHeight, scale = 1 } = sprite[id];
+      // The art reaches the bottom of its frame, which is centred on the position.
+      expect(offsetY + height / 2 + (feetBelow ?? 0)).toBe((frameHeight * scale) / 2);
+    }
   });
 
   it("gives the World the width from the level", async () => {

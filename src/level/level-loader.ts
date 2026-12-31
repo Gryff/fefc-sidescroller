@@ -42,7 +42,7 @@ export async function spawnLevel(data: LevelData): Promise<World> {
         await createSpike(world, entity);
         break;
       case "pickup":
-        await createPickup(world, { ...entity, kind: entity.subtype });
+        createPickup(world, { ...entity, kind: entity.subtype });
         break;
       default:
         // Fails to compile if an entity type is not handled above.

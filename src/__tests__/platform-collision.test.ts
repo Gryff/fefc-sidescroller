@@ -66,6 +66,17 @@ describe("updatePlatformCollision", () => {
     expect(grounded[entity]).toBe(true);
   });
 
+  it("stands an entity on its feet, below its box", () => {
+    spawnPlatform(200, 200, 100, 20); // top at y=190
+    const entity = spawnDynamic(200, 145, 40, 40, 0, 5); // box ends at y=165
+    collider[entity].feetBelow = 30; // feet at y=195
+
+    updatePlatformCollision(world);
+
+    expect(position[entity].y).toBe(140);
+    expect(grounded[entity]).toBe(true);
+  });
+
   it("leaves a clear entity untouched", () => {
     spawnPlatform(200, 200, 100, 20);
     const entity = spawnDynamic(200, 100, 40, 40, 0, 5);
